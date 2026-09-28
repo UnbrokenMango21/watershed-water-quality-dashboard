@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 46;
+	objectVersion = 54;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -14,7 +14,6 @@
 		8122FBB37BE315F6F00FD83F /* CoreViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA25B6C5C207E46EAE523F30 /* CoreViews.swift */; };
 		8E95A9AD2E30A25EDC25F9F8 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = D729E406F46E8C44BAFEA206 /* Model.swift */; };
 		96DCE53B6717EEDE463E93A6 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 090C161F36EDE07CE012ADB4 /* DesignSystem.swift */; };
-		AF2256EA5CC191EA76F63380 /* PAWatershedWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 487E1FD2E7AC6E5204788F17 /* PAWatershedWatchApp.swift */; };
 		AA0000000000000000000002 /* ProductionData.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000001 /* ProductionData.swift */; };
 		AA0000000000000000000004 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000003 /* GoogleService-Info.plist */; };
 		AA0000000000000000000006 /* mobile_golden.json in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000005 /* mobile_golden.json */; };
@@ -23,6 +22,7 @@
 		AA0000000000000000000023 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000013 /* FirebaseFirestore */; };
 		AA0000000000000000000025 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000015 /* FirebaseAppCheck */; };
 		AA0000000000000000000026 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000027 /* Assets.xcassets */; };
+		AF2256EA5CC191EA76F63380 /* PAWatershedWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 487E1FD2E7AC6E5204788F17 /* PAWatershedWatchApp.swift */; };
 		BB0000000000000000000001 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = BB0000000000000000000011 /* GoogleSignIn */; };
 		BB0000000000000000000002 /* GoogleSignInSwift in Frameworks */ = {isa = PBXBuildFile; productRef = BB0000000000000000000012 /* GoogleSignInSwift */; };
 /* End PBXBuildFile section */
@@ -44,16 +44,16 @@
 		3C8A23B1B29D070FD2670D87 /* ModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ModelTests.swift; sourceTree = "<group>"; };
 		487E1FD2E7AC6E5204788F17 /* PAWatershedWatchApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PAWatershedWatchApp.swift; sourceTree = "<group>"; };
 		5CF4E4B30C3C4497F45685EB /* ReviewSubmissionViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReviewSubmissionViews.swift; sourceTree = "<group>"; };
-		CC2AEC05DF99A062BDFC2908 /* PAWatershedWatchTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PAWatershedWatchTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		D729E406F46E8C44BAFEA206 /* Model.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Model.swift; sourceTree = "<group>"; };
-		DA25B6C5C207E46EAE523F30 /* CoreViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CoreViews.swift; sourceTree = "<group>"; };
-		E186245AFE2848662761BFE0 /* WorkflowViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkflowViews.swift; sourceTree = "<group>"; };
 		AA0000000000000000000001 /* ProductionData.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProductionData.swift; sourceTree = "<group>"; };
 		AA0000000000000000000003 /* GoogleService-Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		AA0000000000000000000005 /* mobile_golden.json */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.json; name = mobile_golden.json; path = "../../../tests/mobile-contract-fixtures/mobile_golden.json"; sourceTree = SOURCE_ROOT; };
 		AA0000000000000000000007 /* PAWatershedWatch.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = PAWatershedWatch.entitlements; sourceTree = "<group>"; };
 		AA0000000000000000000027 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		BB0000000000000000000003 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		CC2AEC05DF99A062BDFC2908 /* PAWatershedWatchTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PAWatershedWatchTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D729E406F46E8C44BAFEA206 /* Model.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Model.swift; sourceTree = "<group>"; };
+		DA25B6C5C207E46EAE523F30 /* CoreViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CoreViews.swift; sourceTree = "<group>"; };
+		E186245AFE2848662761BFE0 /* WorkflowViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkflowViews.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -123,7 +123,6 @@
 				5CF4E4B30C3C4497F45685EB /* ReviewSubmissionViews.swift */,
 				E186245AFE2848662761BFE0 /* WorkflowViews.swift */,
 			);
-			name = PAWatershedWatch;
 			path = PAWatershedWatch;
 			sourceTree = "<group>";
 		};
@@ -133,7 +132,6 @@
 				3C8A23B1B29D070FD2670D87 /* ModelTests.swift */,
 				AA0000000000000000000005 /* mobile_golden.json */,
 			);
-			name = PAWatershedWatchTests;
 			path = PAWatershedWatchTests;
 			sourceTree = "<group>";
 		};
@@ -208,13 +206,11 @@
 				Base,
 			);
 			mainGroup = 2968A5D941A3CBD7C1DC836D;
-			minimizedProjectReferenceProxies = 0;
-			preferredProjectObjectVersion = 100;
-			productRefGroup = 1E10D2345E8C5130A5428C2B /* Products */;
 			packageReferences = (
 				AA0000000000000000000010 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 				BB0000000000000000000010 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
 			);
+			productRefGroup = 1E10D2345E8C5130A5428C2B /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -352,7 +348,10 @@
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.centralpawatershed.mobile;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -475,7 +474,10 @@
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.centralpawatershed.mobile;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -539,12 +541,36 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		AA0000000000000000000011 /* FirebaseCore */ = {isa = XCSwiftPackageProductDependency; package = AA0000000000000000000010 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */; productName = FirebaseCore; };
-		AA0000000000000000000012 /* FirebaseAuth */ = {isa = XCSwiftPackageProductDependency; package = AA0000000000000000000010 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */; productName = FirebaseAuth; };
-		AA0000000000000000000013 /* FirebaseFirestore */ = {isa = XCSwiftPackageProductDependency; package = AA0000000000000000000010 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */; productName = FirebaseFirestore; };
-		AA0000000000000000000015 /* FirebaseAppCheck */ = {isa = XCSwiftPackageProductDependency; package = AA0000000000000000000010 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */; productName = FirebaseAppCheck; };
-		BB0000000000000000000011 /* GoogleSignIn */ = {isa = XCSwiftPackageProductDependency; package = BB0000000000000000000010 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */; productName = GoogleSignIn; };
-		BB0000000000000000000012 /* GoogleSignInSwift */ = {isa = XCSwiftPackageProductDependency; package = BB0000000000000000000010 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */; productName = GoogleSignInSwift; };
+		AA0000000000000000000011 /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA0000000000000000000010 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		AA0000000000000000000012 /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA0000000000000000000010 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		AA0000000000000000000013 /* FirebaseFirestore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA0000000000000000000010 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFirestore;
+		};
+		AA0000000000000000000015 /* FirebaseAppCheck */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA0000000000000000000010 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAppCheck;
+		};
+		BB0000000000000000000011 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BB0000000000000000000010 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
+		};
+		BB0000000000000000000012 /* GoogleSignInSwift */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BB0000000000000000000010 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignInSwift;
+		};
 /* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = CCFE7EE891E74F4C6B495090 /* Project object */;
