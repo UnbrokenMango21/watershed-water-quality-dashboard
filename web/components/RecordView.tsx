@@ -26,6 +26,7 @@ import {
   EmptyState,
   FlagSummary,
   IdRow,
+  Notice,
   Panel,
   QualityBlock,
   SEVERITY_META,
@@ -507,6 +508,16 @@ export default function RecordView({ detail, user }: { detail: SubmissionDetail;
           <CopyLinkButton />
         </div>
       </header>
+
+      {submission.status === 'APPROVED' ? (
+        <Notice kind="ok"><strong>Approved, not yet published.</strong> The human review is recorded. This observation reaches the public dashboard only after publication completes.</Notice>
+      ) : submission.status === 'PUBLISHING' ? (
+        <Notice kind="info"><strong>Publication in progress.</strong> The approved revision is being transferred to the public archive. Approval alone does not confirm public availability.</Notice>
+      ) : submission.status === 'PUBLISH_FAILED' ? (
+        <Notice kind="warning"><strong>Approved; publication needs attention.</strong> The publication attempt failed. The approved revision is preserved for retry; the collector does not need to resubmit it.</Notice>
+      ) : submission.status === 'PUBLISHED' ? (
+        <Notice kind="ok"><strong>Publication completed.</strong> {submission.published_at ? `Published ${formatEastern(submission.published_at)}.` : 'The archive confirmed publication of this revision.'}</Notice>
+      ) : null}
 
       {/* The six facts a reviewer needs before reading anything else. */}
       <div className="factbar">

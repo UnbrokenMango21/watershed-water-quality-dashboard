@@ -132,19 +132,16 @@ class FirebaseSiteRepository(
         require(ownerUid.isNotBlank())
         val snapshot = firestore.collection("siteCatalog").whereEqualTo("active", true).get(Source.SERVER).awaitResult()
         val sites = snapshot.documents.mapNotNull { it.toSafeSite() }
-        dao.putSites(sites.map {
+        dao.replaceActiveSites(sites.map {
             CachedSiteEntity(it.id, it.name, it.county, it.watershed, it.latitude, it.longitude, true, System.currentTimeMillis())
         })
         sites
     }
 
     private fun DocumentSnapshot.toSafeSite(): Site? {
-        val siteId = getString("site_id")?.takeIf { it == id } ?: return null
-        val name = getString("site_name_display")?.takeIf(String::isNotBlank) ?: return null
-        val latitude = getDouble("latitude") ?: getGeoPoint("location")?.latitude ?: return null
-        val longitude = getDouble("longitude") ?: getGeoPoint("location")?.longitude ?: return null
-        if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return null
-        return Site(siteId, name, getString("county_display").orEmpty(), getString("watershed_display").orEmpty(), latitude, longitude, false, "")
+        val fields = data.orEmpty()
+        val location = fields["location"] as? com.google.firebase.firestore.GeoPoint
+        return decodeCatalogSite(id, fields, location?.latitude, location?.longitude)
     }
 }
 

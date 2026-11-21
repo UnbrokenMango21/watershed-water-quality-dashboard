@@ -1157,9 +1157,10 @@ final class AppModel {
         draft = try? store.loadDraft(ownerUID: user.uid, sites: sites)
         if let draft { attachAutosave(to: draft) }
         reloadRecords()
-        remoteListener = remote?.listen(ownerUID: user.uid) { [weak self] id, workflow, comment, validation, flags in
-            guard let self else { return }
+        remoteListener = remote?.listen(ownerUID: user.uid) { [weak self] id, revisionID, workflow, comment, validation, flags in
+            guard let self, self.ownerUID == user.uid else { return }
             do {
+                guard try self.store.acknowledgeRevision(ownerUID: user.uid, submissionID: id, revisionID: revisionID) else { return }
                 let reason = comment ?? flags.first(where: { $0.severity == "ERROR" })?.message
                 try self.store.updateRemoteState(ownerUID: user.uid, submissionID: id, workflow: workflow, sync: .synced, correctionReason: reason, validation: validation, flags: flags)
                 self.reloadRecords()
@@ -1216,6 +1217,9 @@ final class AppModel {
                     try store.updateRemoteState(ownerUID: ownerUID, submissionID: id, workflow: acknowledged, sync: .synced, correctionReason: nil, validation: nil, flags: [])
                     syncState = .synced; workflowState = acknowledged
                 } catch {
+                    // An exact server-listener acknowledgement takes precedence over a later
+                    // transport completion error for the same revision.
+                    if item.state == "CONFIRMED" { continue }
                     try? store.markQueue(item, state: "RETRYABLE_FAILURE", error: error.localizedDescription)
                     try? store.updateRemoteState(ownerUID: ownerUID, submissionID: id, workflow: records.first(where: { $0.id == id })?.workflow ?? .submitted, sync: .failed, correctionReason: nil, validation: nil, flags: [])
                     syncState = .failed; workflowError = "Sync failed. The record remains saved on this phone."

@@ -664,6 +664,7 @@ private struct DraftPayload: Codable {
     func updateRemoteState(ownerUID: String, submissionID: UUID, workflow: WorkflowState, sync: SyncState, correctionReason: String?, validation: ValidationSummary?, flags: [ValidationFlag]) throws
     func queue(ownerUID: String) throws -> [LocalSyncQueueEntity]
     func markQueue(_ item: LocalSyncQueueEntity, state: String, error: String?) throws
+    func acknowledgeRevision(ownerUID: String, submissionID: UUID, revisionID: UUID) throws -> Bool
 }
 
 @MainActor final class LocalMobileStore: LocalMobileRepository {
@@ -873,6 +874,22 @@ private struct DraftPayload: Codable {
     func queue(ownerUID: String) throws -> [LocalSyncQueueEntity] { try context.fetch(FetchDescriptor<LocalSyncQueueEntity>()).filter { $0.ownerUID == ownerUID && $0.state != "CONFIRMED" } }
     func markQueue(_ item: LocalSyncQueueEntity, state: String, error: String? = nil) throws { item.state = state; item.lastError = error; item.attempts += 1; try context.save() }
 
+    /// A server listener can confirm delivery even if the write's completion acknowledgement is lost.
+    /// The identity must match the locally queued revision; an old parent cannot confirm a correction.
+    func acknowledgeRevision(ownerUID: String, submissionID: UUID, revisionID: UUID) throws -> Bool {
+        let submission = submissionID.uuidString.lowercased(), revision = revisionID.uuidString.lowercased()
+        guard let observation = try context.fetch(FetchDescriptor<LocalObservationEntity>()).first(where: {
+            $0.ownerUID == ownerUID && $0.submissionID == submission && $0.currentRevisionID == revision
+        }) else { return false }
+        for item in try context.fetch(FetchDescriptor<LocalSyncQueueEntity>()) where
+            item.ownerUID == ownerUID && item.submissionID == submission && item.revisionID == revision {
+            item.state = "CONFIRMED"; item.lastError = nil
+        }
+        observation.sync = SyncState.synced.rawValue
+        try context.save()
+        return true
+    }
+
     static func reconciledSyncState(incoming: SyncState, existing: SyncState, pendingQueueState: String?) -> SyncState {
         guard incoming == .synced, let pendingQueueState, pendingQueueState != "CONFIRMED" else { return incoming }
         switch pendingQueueState {
@@ -1000,7 +1017,7 @@ enum GoogleSignInFailure: LocalizedError {
     func fetchSites() async throws -> [Site]
     func saveFieldDraft(_ snapshot: CanonicalSnapshot) async throws
     func sync(_ snapshot: CanonicalSnapshot) async throws -> WorkflowState
-    func listen(ownerUID: String, onChange: @escaping @MainActor (UUID, WorkflowState, String?, ValidationSummary?, [ValidationFlag]) -> Void) -> ListenerRegistration
+    func listen(ownerUID: String, onChange: @escaping @MainActor (UUID, UUID, WorkflowState, String?, ValidationSummary?, [ValidationFlag]) -> Void) -> ListenerRegistration
 }
 
 @MainActor final class FirebaseMobileService: RemoteMobileRepository {
@@ -1119,10 +1136,12 @@ enum GoogleSignInFailure: LocalizedError {
     /// linked. A back-compat `attachments` subcollection may still exist from historical data, but this
     /// path never writes to it.
     func sync(_ snapshot: CanonicalSnapshot) async throws -> WorkflowState {
+        Self.traceSync("started")
         guard Auth.auth().currentUser?.uid == snapshot.ownerUID else { throw CanonicalizationError.invalid("Authenticated account does not own this record") }
         let submission = firestore.collection("submissions").document(snapshot.submissionID.uuidString.lowercased())
         let revision = submission.collection("revisions").document(snapshot.revisionID.uuidString.lowercased())
         let existing = try await submission.getDocument(source: .server)
+        Self.traceSync("existing parent read")
         if existing.exists {
             guard existing.get("collector_user_id") as? String == snapshot.ownerUID, existing.get("event_id") as? String == snapshot.eventID.uuidString.lowercased() else { throw CanonicalizationError.invalid("Remote identity does not match") }
             if let workflow = try Self.acknowledgedWorkflow(
@@ -1148,22 +1167,36 @@ enum GoogleSignInFailure: LocalizedError {
         let existingRevision = try await revision.getDocument(source: .server)
         if existingRevision.get("revision_status") as? String != "SUBMITTED" {
             try await saveFieldDraft(snapshot)
+            Self.traceSync("draft saved")
             try await revision.updateData(["revision_status": "SUBMITTED", "submitted_at": FieldValue.serverTimestamp()])
+            Self.traceSync("revision frozen")
         }
         let target = snapshot.correction ? "RESUBMITTED" : "SUBMITTED"
+        Self.traceSync("submitting parent")
         try await submission.updateData([
             "status": target, "current_revision_id": snapshot.revisionID.uuidString.lowercased(), "current_revision_no": snapshot.revisionNumber,
             "latest_collected_at": Timestamp(date: snapshot.collectedAt), "updated_at": FieldValue.serverTimestamp(), "submitted_at": FieldValue.serverTimestamp(), "mobile_app_version": snapshot.appVersion,
         ])
+        Self.traceSync("parent committed")
         let acknowledgement = try await submission.getDocument(source: .server)
+        Self.traceSync("receipt read")
         guard let status = acknowledgement.get("status") as? String, Self.acknowledged.contains(status), let workflow = WorkflowState.backend(status) else { throw CanonicalizationError.invalid("Server did not acknowledge submission") }
         return workflow
     }
 
-    func listen(ownerUID: String, onChange: @escaping @MainActor (UUID, WorkflowState, String?, ValidationSummary?, [ValidationFlag]) -> Void) -> ListenerRegistration {
-        firestore.collection("submissions").whereField("collector_user_id", isEqualTo: ownerUID).addSnapshotListener { snapshot, _ in
+    private static func traceSync(_ stage: String) {
+        #if DEBUG
+        if FirebaseEnvironment.usesEmulators { print("PWW_SYNC: \(stage)") }
+        #endif
+    }
+
+    func listen(ownerUID: String, onChange: @escaping @MainActor (UUID, UUID, WorkflowState, String?, ValidationSummary?, [ValidationFlag]) -> Void) -> ListenerRegistration {
+        firestore.collection("submissions").whereField("collector_user_id", isEqualTo: ownerUID).addSnapshotListener(includeMetadataChanges: true) { snapshot, _ in
+            // A local pending write or cached result is not evidence of receipt by the archive.
+            guard snapshot?.metadata.isFromCache == false else { return }
             for document in snapshot?.documents ?? [] {
-                guard let id = UUID(uuidString: document.documentID), let status = document.get("status") as? String,
+                guard !document.metadata.hasPendingWrites,
+                      let id = UUID(uuidString: document.documentID), let status = document.get("status") as? String,
                       Self.acknowledged.contains(status), let workflow = WorkflowState.backend(status) else { continue }
                 let validation = (document.get("error_flag_count") as? Int).map {
                     ValidationSummary(
@@ -1172,16 +1205,14 @@ enum GoogleSignInFailure: LocalizedError {
                         overallQualityScore: document.get("overall_quality_score") as? Double
                     )
                 }
-                guard let revisionID = document.get("current_revision_id") as? String else {
-                    Task { @MainActor in onChange(id, workflow, document.get("review_comment") as? String, validation, []) }
-                    continue
-                }
+                guard let revisionID = document.get("current_revision_id") as? String,
+                      let revisionUUID = UUID(uuidString: revisionID) else { continue }
                 document.reference.collection("revisions").document(revisionID).collection("validationFlags").getDocuments { flags, _ in
                     let values = flags?.documents.compactMap { flag -> ValidationFlag? in
                         guard let severity = flag.get("severity") as? String, let code = flag.get("rule_code") as? String, let message = flag.get("message") as? String else { return nil }
                         return ValidationFlag(id: flag.documentID, severity: severity, ruleCode: code, message: message)
                     } ?? []
-                    Task { @MainActor in onChange(id, workflow, document.get("review_comment") as? String, validation, values) }
+                    Task { @MainActor in onChange(id, revisionUUID, workflow, document.get("review_comment") as? String, validation, values) }
                 }
             }
         }

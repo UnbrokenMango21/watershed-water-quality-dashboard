@@ -8,7 +8,7 @@ This runbook guides a human operator through the complete end-to-end lifecycle o
 
 1. **Revisions are immutable**: Submitted scientific revisions cannot be modified. If correction is needed, the collector submits Revision N+1, which preserves Revision N in the record unchanged.
 2. **Client trust boundary**: Collector clients author only raw submissions and revisions. Validation flags, review decisions, confidence scores, publication leases, and publication status are strictly server-authored.
-3. **Mandatory measurement**: Water Temperature is the only confirmed mandatory measurement. All entered values and units are preserved alongside canonical values (`config/production_measurement_catalog.json`).
+3. **Schema 0.2.0 requirements (updated 2026-11-08)**: No numeric measurement is mandatory. Weather Conditions, Water Color and Flow Condition are required and allow Unknown. All entered values and units are preserved alongside canonical values (`config/production_measurement_catalog.json`). Installed schema 0.1.0 builds retain their original contract.
 4. **Active reviewer profile gate**: Reviewer reads and review decisions require an active, administrator-provisioned reviewer profile in Firestore (`users/{uid}` with `role: "QC_REVIEWER"` or `"ADMIN"` and `active: true`).
 5. **Approved-only publication**: Only the current human-approved revision (`reviewed_revision_id == current_revision_id == revision.revision_id`) is eligible to publish. Approval is distinct from publication success. Real observation approval is an **independent human scientific decision only if warranted**, never an automated or required pass step.
 6. **Privacy fail-closed**: Collector identities, reviewer identities, field notes, GPS accuracy, and internal workflow IDs are never published to public views or public dashboards.
@@ -93,7 +93,7 @@ To maintain scientific integrity without compromising participant privacy or ope
 
 ### Action 3.2: Enter water quality measurements
 * **Operator action**:
-  1. On **Step 4: Measurements**, enter the mandatory **Water Temperature** value and select unit (`°C` or `°F`).
+  1. On **Step 4: Measurements**, record Weather Conditions, Water Color and Flow Condition; use Unknown when appropriate. Enter Water Temperature and its unit (`°C` or `°F`) only if measured.
   2. Enter any additional supported parameters measured (pH, Dissolved Oxygen, Specific Conductivity, Nitrate, etc.).
   3. Verify values satisfy hard scientific plausibility boundaries from `config/validation_rules.json`:
      * Temperature: hard range −5 to 60 °C (context range 0 to 35 °C)
@@ -101,8 +101,9 @@ To maintain scientific integrity without compromising participant privacy or ope
      * Dissolved Oxygen: hard range 0 to 50 mg/L (environmental alert below 5 mg/L)
      * Dissolved Oxygen Saturation: hard range 0 to 300 %
      * Specific Conductivity, TDS, Chloride, Sulfate, Nitrate, Phosphate, Discharge: non-negative (≥ 0)
-  4. Tap **Continue to Notes**.
-* **Stop gate**: Water Temperature is the only mandatory measurement. The app must block continuation if temperature is missing or outside hard boundaries.
+  4. For chloride, sulfate, nitrate and phosphate, check each value's analysis stage, method and time. Field analysis requires a documented exception. Save pending laboratory work and resume the same sampling event when results arrive.
+  5. Tap **Continue to Notes**.
+* **Stop gate**: Required visual observations must be set and every entered number must satisfy its hard bounds. Blank numeric readings remain absent. Final submission is blocked while laboratory work is pending or analysis provenance is incomplete.
 * **Evidence to record**:
   * **Public repository log**: List of measured parameter codes and canonical units entered.
   * **Restricted release records (outside Git)**: Raw entered measurement values and units.
@@ -175,7 +176,7 @@ To maintain scientific integrity without compromising participant privacy or ope
 ### Action 5.3: Independent human review decision (approval only if warranted)
 * **Operator action**:
   1. In the QC Console, open the current review-ready revision (`PENDING_REVIEW`).
-  2. Review all scientific values, field methods, photos/notes, and validation confidence score.
+  2. Review all scientific values, field observations, per-measurement analysis provenance, field notes and validation findings. Current field apps do not capture photo attachments.
   3. **Exercise independent scientific judgment**: Approval is an independent human evaluation based on scientific protocol compliance and data plausibility; it is **never a mandatory pass step** for the verification runbook.
      * If measurements, sampling conditions, or instrument calibrations are questionable, click **Request Correction** (with specific feedback) or **Reject** (with reason). This successfully validates the private review gate.
      * Click **Approve** **only if warranted** by sound scientific evidence and protocol compliance.
@@ -232,7 +233,7 @@ To maintain scientific integrity without compromising participant privacy or ope
      * **Header KPI Strip**: Verify `Monitoring sites` count reflects the active site; verify `Latest sample` displays the date of the approved observation.
      * **Site Browser**: Verify the site appears in the list with status badge `"Reviewed"`.
      * **Map Surface**: Verify the site marker appears at the exact cataloged coordinates in brand Deep Water with Limestone halo; verify selecting the site highlights the intersecting USGS HUC-12 watershed boundary in brand Hemlock.
-     * **Site Details & Readings**: Verify approved Water Temperature and all entered parameters render with canonical units; verify "Reviewed" completeness badge.
+     * **Site Details & Readings**: Verify the approved parameters actually entered render with their canonical units and missing readings remain absent; verify "Reviewed" completeness badge. CSV identifies the public site ID, site code and opaque observation ID separately.
      * **Time Series Graph**: Verify the newly published point appears on the trend line at the exact collection instant; click **CSV** export and verify the downloaded file contains public allowlist fields only.
   3. **If Phase 6 was held at the gate (no publisher enabled or controlled test fixtures only)**:
      * Verify the hosted dashboard remains in its verified, connected zero-data state (`Monitoring sites: 0`, `Latest sample: None yet`, `Watersheds: 0`, zero markers, search disabled, and no synthetic demo fallback).

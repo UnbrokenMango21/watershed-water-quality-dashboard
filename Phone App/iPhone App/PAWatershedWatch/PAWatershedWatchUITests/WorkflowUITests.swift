@@ -1,4 +1,5 @@
 import XCTest
+import CoreLocation
 
 /// End-to-end collector workflow against the local Firebase Emulator Suite (Auth, Firestore with the
 /// repository rules, and Functions for validation and the display-name callable). Never touches the
@@ -108,12 +109,24 @@ final class WorkflowUITests: XCTestCase {
 
         // Review and submit.
         XCTAssertTrue(app.staticTexts["Ready to submit"].waitForExistence(timeout: 5))
+        let editConditions = app.buttons["Edit Site observations"]
+        reveal(editConditions)
+        editConditions.tap()
+        XCTAssertTrue(app.navigationBars["Measurements"].waitForExistence(timeout: 5), "Site observations must edit the step that contains them")
+        app.buttons["observations.Weather Conditions"].tap()
+        app.buttons["Clear"].tap()
+        app.buttons["flow.next"].tap()
+        app.buttons["flow.next"].tap()
+        XCTAssertTrue(app.staticTexts["Ready to submit"].waitForExistence(timeout: 5))
         snapshot("10-review")
         app.buttons["review.submit"].tap()
         app.alerts.buttons["Submit"].tap()
         XCTAssertTrue(app.buttons["status.done"].waitForExistence(timeout: 10))
         let received = NSPredicate(format: "label BEGINSWITH 'Waiting for review' OR label BEGINSWITH 'Pending Review' OR label BEGINSWITH 'Submitted' OR label BEGINSWITH 'Validating'")
-        XCTAssertTrue(app.staticTexts.containing(received).firstMatch.waitForExistence(timeout: 30))
+        let statusSummary = app.descendants(matching: .any)["status.summary"]
+        let receivedStatus = XCTNSPredicateExpectation(predicate: received, object: statusSummary)
+        let statusResult = await XCTWaiter().fulfillment(of: [receivedStatus], timeout: 30)
+        XCTAssertEqual(statusResult, .completed, "Status did not acknowledge receipt: \(statusSummary.exists ? statusSummary.label : app.debugDescription)")
         snapshot("11-status")
         app.buttons["status.done"].tap()
 
@@ -166,6 +179,7 @@ final class WorkflowUITests: XCTestCase {
         XCTAssertEqual(original.double("temp_entered_value"), 18.5)
         XCTAssertEqual(original.string("revision_status"), "SUBMITTED")
         XCTAssertEqual(original.string("data_collected_by"), "Maya Chen")
+        XCTAssertEqual(original.string("weather_condition"), "Clear")
         let second = try XCTUnwrap(revisions.first { !$0.name.hasSuffix(firstRevisionID) })
         XCTAssertEqual(second.double("temp_entered_value"), 18.2)
         XCTAssertEqual(second.integer("revision_no"), 2)
@@ -291,6 +305,7 @@ final class WorkflowUITests: XCTestCase {
         app.buttons["flow.next"].tap()
         XCTAssertTrue(app.buttons["review.submit"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["review.submit"].isEnabled, "Unfinished lab work must not submit")
+        XCTAssertTrue(app.staticTexts["No numeric measurements recorded. Numeric measurements are optional."].exists)
         snapshot("lab-review-blocked")
         app.navigationBars.buttons.firstMatch.tap()
         app.navigationBars.buttons.firstMatch.tap()
@@ -328,6 +343,12 @@ final class WorkflowUITests: XCTestCase {
         app.buttons["flow.next"].tap()
         app.buttons["flow.next"].tap()
         XCTAssertTrue(app.staticTexts["Ready to submit"].waitForExistence(timeout: 5))
+        let analysisSummary = app.staticTexts["Ion chromatography — emulator fixture"]
+        reveal(analysisSummary)
+        XCTAssertTrue(analysisSummary.exists, "The collector must review the actual laboratory method before locking the revision")
+        XCTAssertTrue(app.staticTexts["Laboratory analysis"].exists)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Analyzed '")).firstMatch.exists)
+        snapshot("lab-review-provenance")
         app.buttons["review.submit"].tap()
         app.alerts.buttons["Submit"].tap()
         let pending = try await waitForSubmission(status: ["PENDING_REVIEW"], path: saved.name)
@@ -505,6 +526,13 @@ final class WorkflowUITests: XCTestCase {
     /// Waits for Visit Details to show the GPS distance. The simulator occasionally reports an
     /// unavailable fix on a fresh launch; the app offers Reacquire GPS for exactly that, so use it once.
     private func waitForSiteDistance() {
+        // The collector correctly rejects fixes older than 30 seconds. Generate the fixture at the
+        // capture step, rather than at suite startup or before a long onboarding sequence.
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: 40.79355, longitude: -77.86010),
+            altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: .now
+        ))
+        defer { XCUIDevice.shared.location = nil }
         let distance = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'from the site location'")).firstMatch
         if distance.waitForExistence(timeout: 20) { return }
         let reacquire = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Reacquire GPS'")).firstMatch

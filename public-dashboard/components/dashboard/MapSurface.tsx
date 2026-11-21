@@ -23,6 +23,7 @@ const backgrounds: Array<{ key: MapBackground; label: string; note: string }> = 
 
 export function MapSurface({
   sites,
+  visibleSiteIds,
   conditions,
   selectedSite,
   hoveredSite,
@@ -33,6 +34,7 @@ export function MapSurface({
 }: {
   records: RecordsPhase;
   sites: DashboardSite[];
+  visibleSiteIds: string[];
   conditions: Record<string, LatestSiteCondition | null>;
   selectedSite: DashboardSite | null;
   hoveredSite: DashboardSite | null;
@@ -42,7 +44,7 @@ export function MapSurface({
 }) {
   const [activeMapTool, setActiveMapTool] = useState<MapTool>(null);
   const [layerState, setLayerState] = useState<MapLayerState>(initialMapLayerState);
-  const { mapHost, hoverPoint, watershedContext, geographyError, mapPhase, retryGeography } = useDashboardMap({ sites, conditions, selectedSite, hoveredSite, layerState, onSelectSite, onHoverSite });
+  const { mapHost, hoverPoint, watershedContext, geographyError, mapPhase, retryGeography } = useDashboardMap({ sites, visibleSiteIds, conditions, selectedSite, hoveredSite, layerState, onSelectSite, onHoverSite });
   const setLayer = (patch: Partial<MapLayerState>) => setLayerState((current) => ({ ...current, ...patch }));
 
   useEffect(() => {

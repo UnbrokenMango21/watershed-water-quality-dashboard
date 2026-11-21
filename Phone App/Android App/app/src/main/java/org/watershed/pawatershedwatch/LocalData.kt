@@ -214,6 +214,13 @@ interface MobileDao {
     @Query("SELECT * FROM sites WHERE active = 1 ORDER BY name") suspend fun sites(): List<CachedSiteEntity>
     @Query("SELECT * FROM sites WHERE site_id = :siteId") suspend fun site(siteId: String): CachedSiteEntity?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putSites(values: List<CachedSiteEntity>)
+    @Query("UPDATE sites SET active = 0") suspend fun deactivateSites()
+    @Transaction
+    suspend fun replaceActiveSites(values: List<CachedSiteEntity>) {
+        // Retain old coordinates and names for historical records, but stop offering removed sites.
+        deactivateSites()
+        putSites(values)
+    }
 
     @Query("SELECT * FROM sync_queue WHERE submission_id = :submissionId AND owner_uid = :ownerUid") suspend fun queue(ownerUid: String, submissionId: String): SyncQueueEntity?
     @Query("SELECT * FROM sync_queue WHERE owner_uid = :ownerUid AND state != 'CONFIRMED' ORDER BY next_attempt_at") suspend fun pendingQueue(ownerUid: String): List<SyncQueueEntity>

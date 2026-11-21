@@ -24,7 +24,7 @@ export function DashboardShell() {
   const [conditions, setConditions] = useState<Record<string, LatestSiteCondition | null>>({});
   const [selectedSiteId, setSelectedSiteId] = useState<string | null>(null);
   const [hoveredSiteId, setHoveredSiteId] = useState<string | null>(null);
-  const [series, setSeries] = useState<DashboardObservationSeriesPoint[]>([]);
+  const [seriesResult, setSeriesResult] = useState<{ siteId: string; parameter: DashboardParameter; points: DashboardObservationSeriesPoint[] } | null>(null);
   const [search, setSearch] = useState("");
   // "" = every watershed; NO_WATERSHED = sites whose public record names no watershed.
   const [watershedFilter, setWatershedFilter] = useState("");
@@ -37,7 +37,8 @@ export function DashboardShell() {
   const [dataError, setDataError] = useState<string | null>(null);
   const [seriesError, setSeriesError] = useState<string | null>(null);
   const [loadingSeries, setLoadingSeries] = useState(false);
-  const [retry, setRetry] = useState(0);
+  const [recordsRetry, setRecordsRetry] = useState(0);
+  const [seriesRetry, setSeriesRetry] = useState(0);
   const source = useMemo(() => {
     if (demoMode) return mockDashboardDataSource;
     if (!productionDataConfigured) return null;
@@ -77,7 +78,7 @@ export function DashboardShell() {
       setDataError(error instanceof Error ? error.message : "Monitoring data could not be loaded.");
     }).finally(() => { if (!cancelled) setLoadingSites(false); });
     return () => { cancelled = true; };
-  }, [source, productionDataConfigured, retry]);
+  }, [source, productionDataConfigured, recordsRetry]);
 
   const watershedOptions = useMemo(() => [...new Set(sites.map((site) => site.watershed?.trim()).filter((name): name is string => Boolean(name)))]
     .sort((a, b) => a.localeCompare(b)), [sites]);
@@ -90,27 +91,35 @@ export function DashboardShell() {
       return !needle || [site.name, site.code, site.county, site.watershed, site.siteType].filter(Boolean).some((value) => String(value).toLowerCase().includes(needle));
     });
   }, [search, sites, watershedFilter]);
+  const visibleSiteIds = useMemo(() => filteredSites.map(site => site.id), [filteredSites]);
+  useEffect(() => {
+    if (selectedSiteId && !visibleSiteIds.includes(selectedSiteId)) setSelectedSiteId(null);
+    if (hoveredSiteId && !visibleSiteIds.includes(hoveredSiteId)) setHoveredSiteId(null);
+  }, [visibleSiteIds, selectedSiteId, hoveredSiteId]);
   const selectedSite = useMemo(() => sites.find((site) => site.id === selectedSiteId) ?? null, [selectedSiteId, sites]);
   const hoveredSite = useMemo(() => sites.find((site) => site.id === hoveredSiteId) ?? null, [hoveredSiteId, sites]);
   const selectedCondition = selectedSiteId ? conditions[selectedSiteId] ?? null : null;
 
   useEffect(() => {
-    setSeries([]); setSeriesError(null);
+    setSeriesResult(null); setSeriesError(null);
     if (!source || !selectedSiteId) { setLoadingSeries(false); return; }
     let cancelled = false;
     setLoadingSeries(true);
     void source.getObservationSeries(selectedSiteId, activeParameter).then((points) => {
-      if (!cancelled) setSeries(points);
+      if (!cancelled) setSeriesResult({ siteId: selectedSiteId, parameter: activeParameter, points });
     }).catch((error: unknown) => {
       if (!cancelled) setSeriesError(error instanceof Error ? error.message : "Historical observations could not be loaded.");
     }).finally(() => { if (!cancelled) setLoadingSeries(false); });
     return () => { cancelled = true; };
-  }, [activeParameter, source, selectedSiteId, retry]);
+  }, [activeParameter, source, selectedSiteId, seriesRetry]);
 
   const visibleSeries = useMemo(() => {
-    const start = rangeStart(activeRange, series.map((point) => point.observedAt));
-    return series.filter((point) => Date.parse(point.observedAt) >= start);
-  }, [activeRange, series]);
+    // A selection changes before its effect starts. Never pair the previous site's or parameter's
+    // points with a new heading or CSV filename, even during that first render.
+    if (!seriesResult || seriesResult.siteId !== selectedSiteId || seriesResult.parameter !== activeParameter) return [];
+    const start = rangeStart(activeRange, seriesResult.points.map((point) => point.observedAt));
+    return seriesResult.points.filter((point) => Date.parse(point.observedAt) >= start);
+  }, [activeRange, seriesResult, selectedSiteId, activeParameter]);
 
   const selectSite = useCallback((siteId: string) => {
     setSelectedSiteId(siteId);
@@ -131,10 +140,10 @@ export function DashboardShell() {
 
   const handleHover = useCallback((siteId: string | null) => setHoveredSiteId(siteId), []);
   const handleExport = useCallback(() => {
-    if (!selectedSite || visibleSeries.length === 0) return;
+    if (!selectedSite || loadingSeries || seriesError || visibleSeries.length === 0) return;
     const definition = parameterDefinitions.find((parameter) => parameter.key === activeParameter)!;
     exportSeriesCsv(selectedSite, definition.label, `${selectedSite.code}-${activeParameter}-${activeRange.replaceAll(" ", "-").toLowerCase()}`, visibleSeries);
-  }, [activeParameter, activeRange, selectedSite, visibleSeries]);
+  }, [activeParameter, activeRange, selectedSite, visibleSeries, loadingSeries, seriesError]);
 
   const latestSample = Object.values(conditions).flatMap((condition) => condition ? [condition.observedAt] : []).sort().at(-1);
   const watershedCount = new Set(sites.map((site) => site.watershed).filter(Boolean)).size;
@@ -170,7 +179,7 @@ export function DashboardShell() {
         )}
       </header>
 
-      {dataError && <div className="source-error" role="alert"><span>Monitoring data could not be loaded. Nothing partial is shown.</span><button type="button" onClick={() => setRetry((value) => value + 1)}>Try again</button></div>}
+      {dataError && <div className="source-error" role="alert"><span>Monitoring data could not be loaded. Nothing partial is shown.</span><button type="button" onClick={() => setRecordsRetry((value) => value + 1)}>Try again</button></div>}
       {demoMode && (
         <div className="demo-banner" role="status">
           <CalciteIcon icon="exclamation-mark-triangle" />
@@ -213,8 +222,9 @@ export function DashboardShell() {
 
         <section className="center-column">
           <MapSurface
-            // The map shows the same sites as the filtered list, so a filter never hides a mapped site.
-            sites={filteredSites}
+            // Keep the source layer stable; filtering changes its visible features without recreating the view.
+            sites={sites}
+            visibleSiteIds={visibleSiteIds}
             conditions={conditions}
             selectedSite={selectedSite}
             hoveredSite={hoveredSite}
@@ -227,7 +237,7 @@ export function DashboardShell() {
             site={selectedSite}
             loading={loadingSeries}
             error={seriesError}
-            onRetry={() => setRetry((value) => value + 1)}
+            onRetry={() => setSeriesRetry((value) => value + 1)}
             sourceConnected={sourceConnected}
             recordsLoading={loadingSites}
             activeParameter={activeParameter}
@@ -243,7 +253,7 @@ export function DashboardShell() {
           <aside className="site-detail public-explainer" aria-label="About the empty dashboard">
             <h2>No readings published yet</h2>
             <p>The map shows USGS watershed boundaries, streams and terrain. These are reference layers, not water quality measurements.</p>
-            <p>Monitoring sites and their readings will appear here after a reviewer approves the first authorized samples. Test submissions are never published.</p>
+            <p>Monitoring sites and their readings will appear here after authorized samples complete human review and publication. Test submissions are never published.</p>
             <Link href="/how-it-works" className="public-explainer-link">How a reading becomes public</Link>
           </aside>
         ) : <SiteDetail site={selectedSite} condition={selectedCondition} />}

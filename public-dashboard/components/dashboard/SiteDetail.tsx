@@ -50,7 +50,7 @@ export function SiteDetail({ site, condition }: { site: DashboardSite | null; co
             </div>
           )}
         </div>
-        <div className="metric-list">
+        <div className="metric-list" role="region" aria-label="Latest water quality readings" tabIndex={0}>
           {parameterDefinitions.map((parameter) => <ParameterRow key={parameter.key} label={parameter.label} glyph={parameter.glyph} decimals={parameter.decimals} current={condition.measurements.find((measurement) => measurement.parameter === parameter.key)} previous={condition.previousMeasurements?.[parameter.key]} />)}
         </div>
       </section>

@@ -40,7 +40,7 @@ const DECISIONS: {
     label: 'Approve',
     icon: 'checkCircle',
     reasonRequired: false,
-    hint: 'Accept this revision. It leaves the queue and moves on toward publication.',
+    hint: 'Accept this revision. Approval is recorded now; public release is a separate step.',
     buttonClass: 'btn-approve',
     verb: 'Approve submission',
   },
@@ -149,7 +149,7 @@ export default function ReviewActions({
       setOutcome({ kind: 'done', result: payload as ReviewResult });
       // The submission has left PENDING_REVIEW, so it drops out of the queue.
       void reload();
-      router.push(`/review?reviewed=${encodeURIComponent((payload as ReviewResult).decision)}`);
+      router.push(`/review?reviewed=${encodeURIComponent((payload as ReviewResult).decision)}&submission=${encodeURIComponent(submissionId)}`);
       router.refresh();
     } catch {
       setOutcome({

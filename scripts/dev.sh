@@ -54,6 +54,19 @@ case "$command" in
     cd 'Phone App/Android App'
     exec ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug "$@"
     ;;
+  happy-path)
+    node --input-type=module <<'JS'
+import { existsSync } from 'node:fs';
+import { chromium } from '@playwright/test';
+if (!existsSync(process.env.CHROMIUM_PATH ?? '') && !existsSync(chromium.executablePath())) {
+  console.error('A test browser is required. Run npx playwright install chromium, or set CHROMIUM_PATH to an installed Chromium browser.');
+  process.exit(1);
+}
+JS
+    export PWW_VERIFY_PUBLIC_HANDOFF=true
+    export ENABLE_ARCGIS_PUBLICATION_FUNCTION=false
+    exec bash "$ROOT/scripts/dev.sh" ios-ui "$@"
+    ;;
   ios-ui)
     # Emulator-backed end-to-end collector workflow on a dedicated simulator, so no personal simulator
     # data or live Firebase account is touched. Override IOS_UI_DEVICE_TYPE to test another size.
@@ -85,5 +98,5 @@ case "$command" in
     exec node scripts/firebase-mcp-readonly.mjs
     ;;
   codex|claude) exec "$command" "$@" ;;
-  *) printf 'Usage: scripts/dev.sh {doctor|contracts|web-checks|emulators|android|ios|firebase-mcp|codex|claude}\n' >&2; exit 2 ;;
+  *) printf 'Usage: scripts/dev.sh {doctor|contracts|web-checks|emulators|happy-path|ios-ui|android|ios|firebase-mcp|codex|claude}\n' >&2; exit 2 ;;
 esac

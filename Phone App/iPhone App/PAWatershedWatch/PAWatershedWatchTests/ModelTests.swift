@@ -177,6 +177,24 @@ final class ModelTests: XCTestCase {
     }
 
     @MainActor
+    func testExactServerRevisionAcknowledgementConfirmsDeliveryWithoutChangingScience() throws {
+        let container = try MobileModelContainer.make(inMemory: true)
+        let store = LocalMobileStore(context: container.mainContext)
+        let draft = completeDraft()
+        let original = try draft.canonicalSnapshot()
+        try store.persist(original, workflow: .submitted, sync: .waiting, note: "Submitted")
+        let queued = try XCTUnwrap(store.queue(ownerUID: draft.ownerUID).first)
+        try store.markQueue(queued, state: "SYNCING")
+        XCTAssertFalse(try store.acknowledgeRevision(ownerUID: draft.ownerUID, submissionID: draft.id, revisionID: UUID()))
+        XCTAssertEqual(try store.queue(ownerUID: draft.ownerUID).count, 1, "Another revision cannot confirm this upload")
+        XCTAssertFalse(try store.acknowledgeRevision(ownerUID: "another-account", submissionID: draft.id, revisionID: draft.revisionID))
+        XCTAssertTrue(try store.acknowledgeRevision(ownerUID: draft.ownerUID, submissionID: draft.id, revisionID: draft.revisionID))
+        XCTAssertTrue(try store.queue(ownerUID: draft.ownerUID).isEmpty)
+        XCTAssertEqual(try store.loadRecords(ownerUID: draft.ownerUID).first?.sync, .synced)
+        XCTAssertEqual(try store.snapshot(ownerUID: draft.ownerUID, submissionID: draft.id), original)
+    }
+
+    @MainActor
     func testCorrectionSequenceUsesServerRevisionNumberAsAuthority() throws {
         XCTAssertNoThrow(try FirebaseMobileService.validateCorrectionSequence(remoteRevisionNumber: 1, snapshotRevisionNumber: 2))
         XCTAssertThrowsError(try FirebaseMobileService.validateCorrectionSequence(remoteRevisionNumber: 1, snapshotRevisionNumber: 3))

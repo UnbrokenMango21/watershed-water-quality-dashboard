@@ -65,6 +65,7 @@ type ArcgisMapElement = HTMLElement & {
 
 export function useDashboardMap({
   sites,
+  visibleSiteIds,
   conditions,
   selectedSite,
   hoveredSite,
@@ -73,6 +74,7 @@ export function useDashboardMap({
   onHoverSite,
 }: {
   sites: DashboardSite[];
+  visibleSiteIds: string[];
   conditions: Record<string, LatestSiteCondition | null>;
   selectedSite: DashboardSite | null;
   hoveredSite: DashboardSite | null;
@@ -88,6 +90,8 @@ export function useDashboardMap({
   const waitForStableRef = useRef<(() => Promise<void>) | null>(null);
   const layersRef = useRef<{ showBackground: (key: MapBackground) => void; streams: Layer; places: Layer; watersheds: Layer[]; sites: Layer | null } | null>(null);
   const layerStateRef = useRef(layerState);
+  const visibleSiteIdsRef = useRef(visibleSiteIds);
+  const siteFilterUpdaterRef = useRef<((ids: string[]) => void) | null>(null);
   const selectedSiteRef = useRef<DashboardSite | null>(selectedSite);
   const [hoverPoint, setHoverPoint] = useState<HoverPoint>(null);
   const [watershedContext, setWatershedContext] = useState<WatershedLookup[] | null>(null);
@@ -96,6 +100,11 @@ export function useDashboardMap({
   const [mapPhase, setMapPhase] = useState<MapPhase>("loading");
 
   useEffect(() => { selectedSiteRef.current = selectedSite; }, [selectedSite]);
+  useEffect(() => {
+    visibleSiteIdsRef.current = visibleSiteIds;
+    siteFilterUpdaterRef.current?.(visibleSiteIds);
+    setHoverPoint(null);
+  }, [visibleSiteIds]);
 
   useEffect(() => {
     let cancelled = false;
@@ -332,6 +341,14 @@ export function useDashboardMap({
             symbol: { type: "text", color: rgba(NIGHT, 0.9), haloColor: rgba(LIMESTONE), haloSize: 1.5, font: { family: "Arial", size: 9.5, weight: "bold" } },
           })],
         });
+        siteFilterUpdaterRef.current = (ids) => {
+          const visible = new Set(ids);
+          const objectIds = markers.filter(marker => visible.has(marker.siteId)).map(marker => marker.ObjectID);
+          // Only internally assigned integer IDs enter the expression, never public names or search text.
+          siteLayer.definitionExpression = objectIds.length === markers.length ? "1=1"
+            : objectIds.length === 0 ? "1=0" : `ObjectID IN (${objectIds.join(",")})`;
+        };
+        siteFilterUpdaterRef.current(visibleSiteIdsRef.current);
         const hoverLayer = new GraphicsLayer({ title: "Hover", listMode: "hide" });
         const selectionLayer = new GraphicsLayer({ title: "Selection", listMode: "hide" });
         map.map.add(siteLayer);
@@ -416,6 +433,7 @@ export function useDashboardMap({
     return () => {
       cancelled = true;
       selectionUpdaterRef.current = null;
+      siteFilterUpdaterRef.current = null;
       hoverUpdaterRef.current = null;
       watershedSelectionUpdaterRef.current = null;
       waitForStableRef.current = null;

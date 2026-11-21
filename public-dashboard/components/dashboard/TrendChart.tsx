@@ -78,7 +78,7 @@ export function TrendChart({ points, label, decimals }: { points: DashboardObser
 
   return (
     <div className="chart-wrap">
-      <svg ref={svgRef} className="trend-chart" viewBox={`0 0 ${size.width} ${size.height}`} role="img" aria-label={`${label} observation series with ${ordered.length} measurements from ${formatShortDate(ordered[0].observedAt)} to ${formatShortDate(ordered.at(-1)!.observedAt)}.`}>
+      <svg ref={svgRef} className="trend-chart" viewBox={`0 0 ${size.width} ${size.height}`} role="group" aria-roledescription="chart" aria-label={`${label} observation series with ${ordered.length} measurements from ${formatShortDate(ordered[0].observedAt)} to ${formatShortDate(ordered.at(-1)!.observedAt)}.`}>
         {gridValues.map((gridValue) => {
           const y = yFor(gridValue);
           return (
@@ -116,12 +116,14 @@ export function TrendChart({ points, label, decimals }: { points: DashboardObser
             cy={yFor(point.value)}
             r={hoveredIndex === index ? 6 : 4.5}
             className="chart-point"
+            role="img"
             tabIndex={0}
             aria-label={`${formatDateTime(point.observedAt)}, ${point.value} ${point.unit}`}
             onMouseEnter={() => setHoveredIndex(index)}
             onMouseLeave={() => setHoveredIndex(null)}
             onFocus={() => setHoveredIndex(index)}
             onBlur={() => setHoveredIndex(null)}
+            onClick={() => setHoveredIndex(index)}
           />
         ))}
 

@@ -51,7 +51,7 @@ export function ChartPanel({ site, sourceConnected, recordsLoading, activeParame
               <button key={range} type="button" className={range === activeRange ? "range-button active" : "range-button"} aria-pressed={range === activeRange} onClick={() => onRange(range)}>{range}</button>
             ))}
           </div>
-          {points.length > 0 && <button type="button" className="export-button" onClick={onExport} data-tooltip="Download these readings"><CalciteIcon icon="download" label="Export CSV" /><span>CSV</span></button>}
+          {!loading && !error && points.length > 0 && <button type="button" className="export-button" onClick={onExport} data-tooltip="Download these readings"><CalciteIcon icon="download" label="Export CSV" /><span>CSV</span></button>}
         </div>
       </div>
 

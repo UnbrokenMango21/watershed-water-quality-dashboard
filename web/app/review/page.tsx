@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Icon } from '@/components/icons';
 import { useQueue } from '@/components/QueueProvider';
 import { Notice } from '@/components/ui';
@@ -9,10 +10,14 @@ import { queueCounts, sortQueueRows } from '@/lib/queueFilters.mjs';
 
 export default function ReviewIndexPage() {
   const { rows, now, scope, loading, error, hasMore } = useQueue();
-  const [reviewed, setReviewed] = useState<string | null>(null);
+  const [reviewed, setReviewed] = useState<{ decision: string; submissionId: string | null } | null>(null);
   useEffect(() => {
-    const decision = new URLSearchParams(window.location.search).get('reviewed');
-    if (decision) { setReviewed(decision); window.history.replaceState(null, '', '/review'); }
+    const params = new URLSearchParams(window.location.search);
+    const decision = params.get('reviewed');
+    if (decision && ['APPROVE', 'NEEDS_CORRECTION', 'REJECT'].includes(decision)) {
+      setReviewed({ decision, submissionId: params.get('submission') });
+      window.history.replaceState(null, '', '/review');
+    }
   }, []);
   const pending = (rows ?? []).filter(row => row.submission.status === 'PENDING_REVIEW');
   const needsAttention = (rows ?? []).filter(row => { const c = queueCounts(row); return c.errors > 0 || c.warnings > 0; }).length;
@@ -24,7 +29,7 @@ export default function ReviewIndexPage() {
     : count === 0 ? history ? 'No matching submission history' : 'Nothing is waiting for review'
     : history ? 'Explore sampling history' : 'Select a submission to review';
   return <div className="record-inner">
-    {reviewed ? <Notice kind="ok">Decision recorded: <strong>{humanizeCode(reviewed)}</strong>. {history ? 'The recorded decision remains available in history.' : 'The submission has left the pending review queue.'}</Notice> : null}
+    {reviewed ? <Notice kind="ok">Decision recorded: <strong>{humanizeCode(reviewed.decision)}</strong>. {reviewed.decision === 'APPROVE' ? 'Approved, not yet published. Public release is a separate step.' : history ? 'The recorded decision remains available in history.' : 'The submission has left the pending review queue.'} {reviewed.submissionId ? <Link href={`/review/${encodeURIComponent(reviewed.submissionId)}`}>View the reviewed record</Link> : null}</Notice> : null}
     <div className="picker"><div className="panel picker-card"><div className="panel-body">
       <div className="empty-mark" style={{ margin: '0 auto 14px' }}><Icon name={history ? 'calendar' : 'inbox'} size={22} /></div>
       <h1 style={{ fontSize: 'var(--fs-xl)', fontWeight: 600, margin: '0 0 6px' }}>{heading}</h1>

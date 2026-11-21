@@ -1,0 +1,67 @@
+name: iOS to public dashboard happy path
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'Phone App/iPhone App/**'
+      - 'web/**'
+      - 'public-dashboard/**'
+      - 'config/**'
+      - 'firebase/**'
+      - 'functions/**'
+      - 'validation/**'
+      - 'review/**'
+      - 'publication/**'
+      - 'scripts/dev.sh'
+      - 'scripts/ios_ui_journey.sh'
+      - 'scripts/seed_test_sites.mjs'
+      - 'scripts/provision_test_users.mjs'
+      - 'tests/happy-path/**'
+      - 'package*.json'
+      - '.github/workflows/happy-path-ci.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watershed-happy-path-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  happy-path:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      IOS_UI_DEVICE_TYPE: com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro
+      HAPPY_PATH_OUT: ${{ runner.temp }}/watershed-happy-path
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+            public-dashboard/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - run: npm ci --prefix web
+      - run: npm ci --prefix public-dashboard
+      - run: npx playwright install chromium
+      - name: Native collection, QC review, local publication and public rendering
+        run: bash scripts/dev.sh happy-path -resultBundlePath "$RUNNER_TEMP/watershed-ios.xcresult"
+      - name: Upload local workflow evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: watershed-happy-path
+          path: |
+            ${{ runner.temp }}/watershed-ios.xcresult
+            ${{ runner.temp }}/watershed-happy-path
+          if-no-files-found: ignore

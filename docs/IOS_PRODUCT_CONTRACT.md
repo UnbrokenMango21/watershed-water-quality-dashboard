@@ -3,7 +3,7 @@
 The iOS app is the reference implementation. Android must match the **behavior, terminology,
 information architecture and scientific semantics** below using native Compose conventions; it does
 not need to match pixels. Source of truth for code: `Phone App/iPhone App/PAWatershedWatch`.
-Frozen at branch `agent/claude-final-polish` (see `git log` for the exact commit).
+Updated for the October 2026 supervisor directive and the November 2026 happy-path verification. Installed schema 0.1.0 builds retain their original contract.
 
 ## 1. Screen order
 
@@ -60,8 +60,9 @@ Date and time in Pennsylvania (Eastern) time; GPS captured on arrival with accur
 ## 6. Measurements
 
 - Offered: only `FULLY_SUPPORTED` parameters from `config/production_measurement_catalog.json`. Feature-gated parameters are hidden; an older draft holding a gated value shows that row only to clear it.
-- Required: **Water Temperature only** (supervisor question 1). Hard ranges only: temperature −5–60 °C, pH 0–14, DO 0–50 mg/L, DO saturation 0–300 %, non-negative for the other supported parameters except ORP.
+- Schema 0.2.0: **no numeric measurement is required**. Weather Conditions, Water Color and Flow Condition are required and accept Unknown. Hard ranges for entered values: temperature −5–60 °C, pH 0–14, DO 0–50 mg/L, DO saturation 0–300 %, non-negative for the other supported parameters except ORP.
 - Entered value and unit are preserved with the canonical value. Unit picker shows a standard checkmark on the current unit; units that cannot be converted safely require confirmation to clear.
+- Chloride, sulfate, nitrate and phosphate retain per-value analysis stage, method and time. Field analysis of them requires a documented exception. Pending laboratory results can be saved and resumed on the same sampling event and revision; final submission waits until laboratory work is complete.
 
 ## 7. Keyboard and bottom bars
 
@@ -73,7 +74,7 @@ Optional, full-height editor that fills the screen above the bottom bar, placeho
 
 ## 9. Review and submit
 
-Readiness card first: **Ready to submit** (seal icon) or **Must fix before submitting** (octagon icon) listing every blocking issue with a Fix action, plus **Worth checking (won't block)** warnings (GPS accuracy > 20 m, beyond site tolerance). Then cards: Site · Date and time · Location · Method · Measurements (value and unit right-aligned, temperature conversion beneath) · Field notes · Collector, each with Edit. Submit asks for confirmation and states that revision N will be locked.
+Readiness card first: **Ready to submit** (seal icon) or **Must fix before submitting** (octagon icon) listing every blocking issue with a Fix action, plus **Worth checking (won't block)** warnings (GPS accuracy > 20 m, beyond site tolerance). Then cards: Site · Date and time · Location · Site observations · Method · Measurements (value and unit right-aligned, temperature conversion and analysis provenance beneath) · Field notes · Collector, each with Edit where editable. Site observations edit the Measurements step. No numeric readings is a neutral state; optional method details are shown only when entered. Submit asks for confirmation and states that revision N will be locked.
 
 ## 10. Statuses
 

@@ -58,29 +58,36 @@ struct ReviewContent: View {
                         MissingValue("No GPS position captured")
                     }
                 }
-                ReviewCard(title: "Method", systemImage: "testtube.2", edit: { edit(.testMethod, step: 3) }) {
-                    VStack(alignment: .leading, spacing: FieldTheme.s) {
-                    Text("Site observations").font(.headline)
+                ReviewCard(title: "Site observations", systemImage: "water.waves", edit: { edit(.measurements, step: 4) }) {
                     ReviewDetailRow(label: "Weather Conditions", value: draft.weatherCondition)
                     ReviewDetailRow(label: "Water Color", value: draft.waterColor)
                     ReviewDetailRow(label: "Flow Condition", value: draft.flowCondition)
-                    if draft.labResultsPending { Text("Laboratory results pending").foregroundStyle(FieldTheme.alert) }
-                }.fieldCard()
-                if let type = draft.testType {
+                }
+                ReviewCard(title: "Method", systemImage: "testtube.2", edit: { edit(.testMethod, step: 3) }) {
+                    if let type = draft.testType {
                         Text(type.title).font(.headline)
                         if type == .other && !draft.testTypeOther.isEmpty {
                             Text(verbatim: draft.testTypeOther).font(.subheadline)
                         }
-                        ReviewDetailRow(label: type.sourceLabel, value: draft.instrument)
-                        ReviewDetailRow(label: type.methodLabel, value: draft.method)
+                        if !draft.instrument.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            ReviewDetailRow(label: type.sourceLabel, value: draft.instrument)
+                        }
+                        if !draft.method.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            ReviewDetailRow(label: type.methodLabel, value: draft.method)
+                        }
                     } else {
                         MissingValue("Measurement method not chosen")
                     }
                 }
                 ReviewCard(title: "Measurements", systemImage: "gauge.with.dots.needle.33percent", edit: { edit(.measurements, step: 4) }) {
                     let entered = MeasurementKind.allCases.filter { !draft[valueFor: $0].trimmingCharacters(in: .whitespaces).isEmpty }
+                    if draft.labResultsPending {
+                        Label("Laboratory results pending", systemImage: "clock")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(FieldTheme.alert)
+                    }
                     if entered.isEmpty {
-                        MissingValue("No measurements entered")
+                        Text("No numeric measurements recorded. Numeric measurements are optional.")
+                            .font(.subheadline).foregroundStyle(FieldTheme.inkMuted)
                     } else {
                         VStack(spacing: 0) {
                             ForEach(entered) { kind in
@@ -90,7 +97,8 @@ struct ReviewContent: View {
                                     unit: draft.selectedUnit(for: kind),
                                     conversion: kind == .temperature ? draft.temperatureConversion : nil,
                                     isRequired: draft.requiredMeasurements.contains(kind),
-                                    problem: draft.measurementProblem(for: kind)
+                                    problem: draft.measurementProblem(for: kind),
+                                    analysis: kind.needsAnalysisProvenance ? draft.analysisDetails[kind] : nil
                                 )
                                 if kind != entered.last { CardDivider() }
                             }
@@ -280,8 +288,10 @@ private struct ReviewMeasurementRow: View {
     let conversion: String?
     let isRequired: Bool
     let problem: String?
+    let analysis: AnalysisProvenance?
 
     var body: some View {
+        VStack(alignment: .leading, spacing: FieldTheme.s) {
         HStack(alignment: .firstTextBaseline, spacing: FieldTheme.s) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: FieldTheme.xs) {
@@ -301,9 +311,26 @@ private struct ReviewMeasurementRow: View {
                 }
             }
         }
-        .padding(.vertical, 10)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(String(localized: kind.title)), \(value) \(kind == .ph ? "" : unit.spokenName)\(problem.map { ", error: \($0)" } ?? "")")
+        if let analysis {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(analysis.stage == "LAB" ? "Laboratory analysis" : "Field analysis", systemImage: "testtube.2")
+                    .font(.subheadline.weight(.semibold))
+                if !analysis.method.isEmpty { Text(verbatim: analysis.method) }
+                if !analysis.instrument.isEmpty { Text(verbatim: analysis.instrument) }
+                if let analyzedAt = analysis.analyzedAt {
+                    Text("Analyzed \(analyzedAt.fieldTimestamp) (Eastern)")
+                }
+                if !analysis.fieldExceptionReason.isEmpty {
+                    Text("Field exception: \(analysis.fieldExceptionReason)")
+                }
+            }
+            .font(.caption).foregroundStyle(FieldTheme.inkMuted)
+            .accessibilityElement(children: .combine)
+        }
+        }
+        .padding(.vertical, 10)
     }
 }
 
@@ -397,6 +424,7 @@ private struct StatusHero: View {
             }
         }
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("status.summary")
     }
 
     private var title: LocalizedStringResource {

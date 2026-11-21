@@ -70,7 +70,7 @@ Every pull request runs these on GitHub Actions. TestFlight builds come from a p
 ## Scientific integrity and privacy
 
 - Submitted revisions are immutable; corrections add revisions.
-- Entered values and units are stored beside canonical values. Water temperature is the only required measurement; everything else waits for a documented decision from the research supervisor ([open questions](docs/SUPERVISOR_QUESTIONS.md)).
+- Entered values and units are stored beside canonical values. For schema 0.2.0, numeric measurements are optional. Weather Conditions, Water Color and Flow Condition are required and accept Unknown. Chloride, sulfate, nitrate and phosphate retain their own analysis stage, method and time; field analysis requires a documented exception. Installed schema 0.1.0 builds retain their original contract ([scientific reconciliation](docs/SCIENTIFIC_SCHEMA_RECONCILIATION_2026-10-15.md)).
 - Validation findings inform the reviewer. They never silently change a reading or declare an environmental condition.
 - Public views exclude collector and reviewer identities, notes, private site labels and workflow IDs.
 - Secrets, local environment files and raw ArcGIS inventory stay out of Git.
@@ -90,9 +90,10 @@ bash scripts/dev.sh contracts    # contract, publication and provisioning tests
 bash scripts/dev.sh emulators    # security rules, validation, review and profile suites
 bash scripts/dev.sh web-checks   # dashboard tests and builds, QC typecheck and build
 bash scripts/dev.sh ios-ui       # iOS UI workflow against local emulators
+bash scripts/dev.sh happy-path   # native lab fixture → QC browser → local publisher → dashboard + CSV
 ```
 
-All automated identities and data live in the local Firebase emulators. The QC Console and dashboard runbooks are in [`docs/`](docs/README.md).
+All automated identities and data live in the local Firebase emulators. The full happy-path command also needs a Playwright browser; its ArcGIS write target is an in-memory substitute and its public responses are intercepted locally. It does not satisfy live publication acceptance. Setup and evidence: [happy-path verification](docs/AMBITIOUS_HAPPY_PATH_2026-11-08.md). The QC Console and dashboard runbooks are in [`docs/`](docs/README.md).
 
 ## Repository map
 
