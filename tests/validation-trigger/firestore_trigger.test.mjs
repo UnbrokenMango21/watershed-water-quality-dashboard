@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import { initializeApp, deleteApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 
+if (!process.env.FIRESTORE_EMULATOR_HOST) {
+  throw new Error('FIRESTORE_EMULATOR_HOST is not set. Refusing to run trigger tests against a non-emulator Firestore instance.');
+}
+
 const PROJECT_ID = 'central-pa-watershed-dev';
 const app = initializeApp({ projectId: PROJECT_ID }, 'validation-trigger-test');
 const db = getFirestore(app);
