@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-export const metadata: Metadata = { title: 'Reviewer help | PA Watershed Watch' };
+export const metadata: Metadata = { title: 'Reviewer help | Watershed Watch' };
 
 /**
  * Reviewer guidance for the existing interface and workflow. It mirrors docs/QC_REVIEWER_GUIDE.md and
@@ -14,7 +14,7 @@ export default function HelpPage() {
           {/* eslint-disable-next-line @next/next/no-img-element -- static SVG mark */}
           <img className="brand-mark" src="/brand/pww-mark-master.svg" alt="" width={22} height={26} />
           <span className="brand-text">
-            <strong>PA Watershed Watch</strong>
+            <strong>Watershed Watch</strong>
             <span>Reviewer help</span>
           </span>
         </a>
@@ -24,7 +24,7 @@ export default function HelpPage() {
 
       <main className="help">
         <h1>Reviewing observations</h1>
-        <p className="help-lede">How the QC Console works. The rules it describes are the ones already built into PA Watershed Watch.</p>
+        <p className="help-lede">How the QC Console works. The rules it describes are the ones already built into Watershed Watch.</p>
 
         <section>
           <h2>Access</h2>

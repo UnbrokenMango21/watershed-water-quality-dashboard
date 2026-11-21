@@ -17,7 +17,7 @@ const plexMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: 'PA Watershed Watch | Quality Review',
+  title: 'Watershed Watch | Quality Review',
   description: 'Quality-control review interface for Central PA Watershed field observations.',
   icons: { icon: '/brand/pww-mark-master.svg' },
 };

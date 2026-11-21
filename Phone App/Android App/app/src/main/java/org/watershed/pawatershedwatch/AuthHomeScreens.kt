@@ -109,7 +109,7 @@ fun OnboardingScreen(revisit: Boolean, onDone: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             BrandMark(modifier = Modifier.size(64.dp))
-            Text("PA Watershed Watch", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+            Text("Watershed Watch", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
             Text(
                 "Monitor local water quality and support Penn State watershed research. Every record follows the same path:",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -195,7 +195,7 @@ fun SignInScreen(model: AppViewModel) {
     ) {
         BrandMark()
         Spacer(Modifier.height(24.dp))
-        Text("PA Watershed Watch", style = MaterialTheme.typography.displaySmall)
+        Text("Watershed Watch", style = MaterialTheme.typography.displaySmall)
         Text(
             "Field observations for Pennsylvania watersheds",
             modifier = Modifier.padding(top = 8.dp, bottom = 32.dp),
@@ -298,7 +298,7 @@ fun HomeScreen(
             BrandMark(modifier = Modifier.size(42.dp))
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text("PA Watershed Watch", style = MaterialTheme.typography.titleLarge)
+                Text("Watershed Watch", style = MaterialTheme.typography.titleLarge)
                 Text(
                     when (model.connection) {
                         ConnectionState.Online -> "Ready for field work"
@@ -464,7 +464,7 @@ fun AccountScreen(model: AppViewModel, onProposals: () -> Unit = {}) {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).padding(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        ScreenIntro("Account", model.signedInName, "PA Watershed Watch field account")
+        ScreenIntro("Account", model.signedInName, "Watershed Watch field account")
         ProfileStatusPanel(model)
         SectionHeading("Your name", "Shown to reviewers with your submissions and messages")
         FieldSurface {
@@ -544,6 +544,6 @@ fun AccountScreen(model: AppViewModel, onProposals: () -> Unit = {}) {
                 }
             }
         }
-        Text("PA Watershed Watch · Native field application", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Watershed Watch · Native field application", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

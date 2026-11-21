@@ -89,7 +89,7 @@ function AppBar({ session }: { session: ReviewerSession | null }) {
           <img src="/brand/pww-mark-master.svg" alt="" width={22} height={26} />
         </picture>
         <span className="brand-text">
-          <strong>PA Watershed Watch</strong>
+          <strong>Watershed Watch</strong>
           <span>Quality review</span>
         </span>
       </a>

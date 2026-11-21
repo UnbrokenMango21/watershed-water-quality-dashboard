@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.sp
 fun BrandMark(modifier: Modifier = Modifier) {
     androidx.compose.foundation.Image(
         painter = painterResource(R.drawable.brand_icon),
-        contentDescription = "PA Watershed Watch",
+        contentDescription = "Watershed Watch",
         modifier = modifier.size(52.dp).clip(RoundedCornerShape(12.dp)),
     )
 }
