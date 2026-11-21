@@ -48,6 +48,9 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -199,9 +202,18 @@ fun SignInScreen(model: AppViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyLarge,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = { model.selectAccountCreation(false) }, enabled = model.creatingAccount) { Text("Sign In") }
-            OutlinedButton(onClick = { model.selectAccountCreation(true) }, enabled = !model.creatingAccount) { Text("Create Account") }
+        // A real selection control: the old pair disabled the selected button, which made it look unavailable.
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            SegmentedButton(
+                selected = !model.creatingAccount,
+                onClick = { model.selectAccountCreation(false) },
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+            ) { Text("Sign In") }
+            SegmentedButton(
+                selected = model.creatingAccount,
+                onClick = { model.selectAccountCreation(true) },
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+            ) { Text("Create Account") }
         }
         Spacer(Modifier.height(16.dp))
         if (model.creatingAccount) {
@@ -340,6 +352,12 @@ fun HomeScreen(
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionHeading("Recent submissions")
+            if (model.records.isEmpty()) {
+                Text(
+                    "Nothing submitted yet. Your submitted observations and their review status will appear here.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             model.records.take(2).forEach { record -> ObservationHomeRow(record) { onRecord(record.id) } }
         }
     }

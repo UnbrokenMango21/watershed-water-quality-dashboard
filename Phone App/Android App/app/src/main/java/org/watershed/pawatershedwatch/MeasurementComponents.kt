@@ -117,7 +117,7 @@ fun MeasurementEntry(
                         if (candidate.isValidNumberDraft(kind.allowsNegative)) onValueChange(candidate)
                     },
                     modifier = Modifier.weight(1f).then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier),
-                    placeholder = { Text("0.0", color = MaterialTheme.colorScheme.outline) },
+                    placeholder = { Text("Not measured", color = MaterialTheme.colorScheme.outline) },
                     textStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Medium),
                     singleLine = true,
                     enabled = enabled,
