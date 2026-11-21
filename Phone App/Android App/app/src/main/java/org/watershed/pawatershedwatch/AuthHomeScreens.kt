@@ -423,8 +423,13 @@ private fun SiteRow(site: Site, selected: Boolean, onClick: () -> Unit) {
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(site.name, style = MaterialTheme.typography.titleMedium)
-                Text("${site.county} · ${site.distance}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(site.watershed, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelLarge)
+                // Only show the parts the catalog actually provides; never an orphan separator or blank line.
+                listOf(site.county, site.distance).filter(String::isNotBlank).joinToString(" · ").takeIf(String::isNotEmpty)?.let {
+                    Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (site.watershed.isNotBlank()) {
+                    Text(site.watershed, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelLarge)
+                }
                 if (site.cached) Text("Available offline", color = Fern, style = MaterialTheme.typography.labelLarge)
             }
             if (selected) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary)

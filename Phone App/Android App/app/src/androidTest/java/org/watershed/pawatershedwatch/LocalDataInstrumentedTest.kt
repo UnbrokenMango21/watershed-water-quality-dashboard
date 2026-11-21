@@ -29,6 +29,20 @@ class LocalDataInstrumentedTest {
     fun close() = db.close()
 
     @Test
+    fun refreshedCatalogRemovesSelectionWithoutDeletingHistoricalSiteNames() = runBlocking {
+        val old = CachedSiteEntity("OLD", "Historical sampling site", "Centre", "Spring Creek", 40.8, -77.8, true, 1)
+        val current = CachedSiteEntity("CURRENT", "Current sampling site", "Centre", "Spring Creek", 40.81, -77.81, true, 2)
+        db.dao().putSites(listOf(old))
+        db.dao().replaceActiveSites(listOf(current))
+        assertEquals(listOf("CURRENT"), db.dao().sites().map { it.siteId })
+        assertEquals("Historical sampling site", db.dao().site("OLD")?.name)
+        assertFalse(requireNotNull(db.dao().site("OLD")).active)
+        db.dao().replaceActiveSites(emptyList())
+        assertTrue(db.dao().sites().isEmpty())
+        assertNotNull(db.dao().site("CURRENT"))
+    }
+
+    @Test
     fun ownerIsolationRetryIdentityAndCorrectionHistorySurviveRoom() = runBlocking {
         db.dao().putSites(listOf(CachedSiteEntity("SITE-1", "Spring Creek at Houserville Road Bridge", "Centre County", "Spring Creek", 40.8, -77.8, true, 1)))
         val original = validDraft("owner-a")
