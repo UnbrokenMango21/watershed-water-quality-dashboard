@@ -14,7 +14,8 @@
 //
 // Usage:
 //   node scripts/seed_test_sites.mjs             # dry run
-//   node scripts/seed_test_sites.mjs --apply      # actually write siteCatalog docs
+//   node scripts/seed_test_sites.mjs --apply      # write to the Firestore emulator (FIRESTORE_EMULATOR_HOST set)
+//   node scripts/seed_test_sites.mjs --apply --live-dev   # deliberately write TEST- fixtures to the live dev project
 
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue, GeoPoint } from 'firebase-admin/firestore';
@@ -54,6 +55,13 @@ const usingEmulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
 
 if (!usingEmulator && app.options.projectId !== DEV_PROJECT_ID) {
   console.error(`Refusing to run: resolved project '${app.options.projectId}' is not the dev project '${DEV_PROJECT_ID}'.`);
+  process.exit(1);
+}
+
+// Writing fixtures into the live dev catalog changes what every dev-build user sees, so it takes a
+// second, explicit flag. Emulator runs (scripts/dev.sh ios-ui, device testing) are unaffected.
+if (apply && !usingEmulator && !process.argv.includes('--live-dev')) {
+  console.error('Refusing to write to the live dev project without --live-dev. Set FIRESTORE_EMULATOR_HOST to seed the emulator instead.');
   process.exit(1);
 }
 
