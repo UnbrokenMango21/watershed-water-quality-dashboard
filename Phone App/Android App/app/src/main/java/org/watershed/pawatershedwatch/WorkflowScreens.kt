@@ -465,6 +465,13 @@ fun ReviewScreen(model: AppViewModel, onBack: () -> Unit, onFix: (ReviewIssue) -
                 KeyValueRow("Position", if (draft.latitude == null) "Not captured" else String.format(Locale.US, "%.5f, %.5f · ±%d m", draft.latitude, draft.longitude, draft.accuracyMeters?.toInt()))
                 KeyValueRow("Collector", draft.collector)
             }
+            // Required schema 0.2.0 observations, shown before submission like the iOS review.
+            ReviewSection("Site observations") {
+                KeyValueRow("Weather Conditions", draft.weatherCondition.ifBlank { "Not selected" })
+                KeyValueRow("Water Color", draft.waterColor.ifBlank { "Not selected" })
+                KeyValueRow("Flow Condition", draft.flowCondition.ifBlank { "Not selected" })
+                if (draft.labResultsPending) KeyValueRow("Laboratory", "Results pending")
+            }
             ReviewSection("Test and method") {
                 KeyValueRow("Test type", draft.testType?.label ?: "Not selected")
                 KeyValueRow("Method", draft.canonicalMethod)
