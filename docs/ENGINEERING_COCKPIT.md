@@ -1,6 +1,6 @@
 # Watershed engineering cockpit
 
-The existing `Watershed Project` folder is the human-facing home. Its `watershed-water-quality-dashboard` directory owns the one Git repository. GitHub `UnbrokenMango21/watershed-water-quality-dashboard` is the permanent source of truth.
+The local `~/Desktop/Watershed Watch` folder is the human-facing home (consolidated November 2026). Its `Engineering` folder owns the one Git repository; `Website` is the website worktree; `GIS Workbench`, `Supervisor Files`, `Evidence`, `Reference` and `Archive` hold the non-Git project material. The earlier iCloud `Watershed Project` clone's unique branches, tags, stashes and worktree heads are preserved in this repository under `refs/archive/icloud/`. GitHub `UnbrokenMango21/watershed-water-quality-dashboard` is the permanent source of truth.
 
 ## Daily entry point
 
@@ -32,9 +32,9 @@ IntelliJ's MCP Server plugin is installed. If not yet enabled, enable it through
 
 ## Controlled worktrees
 
-One active writer per checkout. Before creating a worktree, inspect `git worktree list --porcelain`, branch, status and upstream. Use an explicit task branch with a known base and record owner, location, base/head and purpose in `project-control/AGENT_TASKS.md`. Prefer `$HOME/Developer/PA-Watershed-Agent-Worktrees/<task>` for future disposable build/review worktrees; this shares the original repository, it is not another clone. Never automatically prune or remove a worktree with uncertain local or ignored data.
+One active writer per checkout. Before creating a worktree, inspect `git worktree list --porcelain`, branch, status and upstream. Use an explicit task branch with a known base and record owner, location, base/head and purpose in `project-control/AGENT_TASKS.md`. Place any additional worktree as a named sibling folder inside `~/Desktop/Watershed Watch`; this shares the original repository, it is not another clone. Never automatically prune or remove a worktree with uncertain local or ignored data.
 
-Existing Phase 12, QC, Antigravity and simulator worktrees are retained historical/task workspaces. Their stale instructions are not the current architecture. `mobile/` contains retired Expo artifacts, not active app source. `Watershed Dashboard/MyProject` is the GIS workbench with unique geodatabases, not the web dashboard. Supervisor materials and local authenticated audit evidence remain private.
+The earlier Phase 12, QC, Antigravity, simulator and agent task worktrees were retired in November 2026; their branches remain, uncommitted work was saved on `archive/*` branches, and their local evidence is in `Evidence/Checkout Artifacts`. `mobile/` contains retired Expo artifacts, not active app source. `GIS Workbench/MyProject` is the GIS workbench with unique geodatabases, not the web dashboard. Supervisor materials and local authenticated audit evidence remain private.
 
 ## iCloud and evidence
 

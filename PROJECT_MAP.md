@@ -1,6 +1,6 @@
 # PA Watershed Watch: where things are
 
-Open this repository in IntelliJ as **PA Watershed Watch — Engineering**. The folder on disk remains `watershed-water-quality-dashboard` because GitHub, Firebase, CI, and existing worktrees use that path. The visible IntelliJ project name is shorter and clearer.
+Open this repository in IntelliJ as **PA Watershed Watch — Engineering**. On this Mac the repository lives at `~/Desktop/Watershed Watch/Engineering`; GitHub, Firebase and CI still call it `watershed-water-quality-dashboard`.
 
 | What you want | Open this folder | What it contains |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ Open this repository in IntelliJ as **PA Watershed Watch — Engineering**. The 
 | Repeatable actions | `.run` | Plain-language IntelliJ Run menu actions |
 | Shared tool commands | `scripts/dev.sh` | Same test environment for Codex and Claude |
 
-Folders beginning with a dot are tool settings. `node_modules` is downloaded JavaScript dependencies. `mobile` is preserved retired Expo output; it is not the active field app. `artifacts` holds local evidence and must be reviewed before sharing. The sibling `Watershed Dashboard/MyProject` is the separate ArcGIS Pro workbench and geodatabases.
+Folders beginning with a dot are tool settings. `node_modules` is downloaded JavaScript dependencies. `mobile` is preserved retired Expo output; it is not the active field app. `artifacts` holds local evidence and must be reviewed before sharing. The sibling `GIS Workbench/MyProject` is the separate ArcGIS Pro workbench and geodatabases.
 
 Use the top bar's **Run configurations** menu for **Check this Mac**, **Check science and publication rules**, **Check reviewer and public websites**, **Test private Firebase workflow**, **Build and check Android app**, or **Test iPhone app in Simulator**. The [engineering cockpit guide](docs/ENGINEERING_COCKPIT.md) explains those actions and the Git/agent/Firebase connections.
 
