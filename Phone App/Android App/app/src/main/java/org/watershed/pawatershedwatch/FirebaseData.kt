@@ -28,6 +28,9 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+/** Callable functions are deployed in this region (functions/index.mjs). */
+internal const val FUNCTIONS_REGION = "us-east4"
+
 class PAWatershedApplication : Application() {
     lateinit var graph: AppGraph
         private set
@@ -35,6 +38,7 @@ class PAWatershedApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         installAppCheckProvider()
+        configureFirebaseEmulatorsIfRequested(this)
         val database = WatershedDatabase.open(this)
         graph = AppGraph(this, database)
     }
@@ -49,7 +53,7 @@ class AppGraph(application: Application, val database: WatershedDatabase) {
     )
     // Callables are deployed in us-east4 (functions/index.mjs).
     val collaboration: CollaborationRepository = FirebaseCollaborationRepository(
-        FirebaseFirestore.getInstance(), FirebaseFunctions.getInstance("us-east4"),
+        FirebaseFirestore.getInstance(), FirebaseFunctions.getInstance(FUNCTIONS_REGION),
     )
 }
 
