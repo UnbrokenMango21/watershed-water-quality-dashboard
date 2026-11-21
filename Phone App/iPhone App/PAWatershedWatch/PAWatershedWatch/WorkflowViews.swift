@@ -797,7 +797,7 @@ struct MeasurementEntryRow: View {
                 }
             }
             HStack(alignment: .center, spacing: 8) {
-                TextField("0.0", text: $draft[valueFor: kind])
+                TextField("Not measured", text: $draft[valueFor: kind])
                     .font(.largeTitle.bold().monospacedDigit())
                     .keyboardType(.decimalPad)
                     .focused(focused, equals: kind)
