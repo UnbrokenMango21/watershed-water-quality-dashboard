@@ -3,7 +3,7 @@ import SwiftUI
 /// Links that belong in Settings once the program publishes them. Each row appears only when its URL
 /// is set, so the app never shows a placeholder or a dead link.
 enum AppLinks {
-    static let privacyPolicy: URL? = nil
+    static let privacyPolicy: URL? = URL(string: "https://watershedwatch.app/privacy")
     static let support: URL? = nil
 }
 
