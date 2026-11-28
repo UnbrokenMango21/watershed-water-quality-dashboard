@@ -41,3 +41,20 @@ Both native clients keep one active draft per account on a device. Save field co
 Laboratory completion is an explicit collector action, and each laboratory result records its own analysis method and time. Which field-analysis exceptions are scientifically acceptable is an open supervisor question (docs/SUPERVISOR_QUESTIONS.md row 14); today any documented reason is accepted and surfaced to reviewers. The current shared method/category provenance must not be presented as a verified laboratory protocol. No lab result or required numeric value is invented.
 
 Workbook reconciliation is **BLOCKED — USER INPUT REQUIRED** until the actual workbook is supplied, including its units/basis and site identifiers. Validate source values, aliases, precision, nullability and timestamps against this table before any historical or production import.
+
+## Addendum 2026-11-28: schema 0.3.0 (supervisor email 2026-10-20)
+
+New native writes use schema `0.3.0`; the table above remains the 0.2.0 contract. Changes, with status and evidence in [FIELD_FEEDBACK_2026-10-20_STATUS.md](FIELD_FEEDBACK_2026-10-20_STATUS.md):
+
+| Field | Canonical name | 0.3.0 rule |
+|---|---|---|
+| Weather Conditions | weather_condition | Required; Sunny/Clear, Partly Cloudy, Cloudy, Light Rain, Heavy Rain, Snow, Unknown |
+| Water Clarity | water_clarity | Required; Clear, Slightly turbid, Turbid/muddy, Highly opaque, Unknown. Replaces Water Color, which is written as null |
+| Flow Condition | flow_condition | Required; Dry, Low, Normal, High, Unknown |
+| Precipitation | precipitation | Required; None, Light, Heavy, Unknown |
+| Riparian buffer | riparian_buffer | Optional; Excellent (>75% cover), Good (51-75%), Fair (25-50%), Poor (<25%), or null |
+| Air temperature | air_temp_entered_value / air_temp_entered_unit / air_temp_c | Optional group, all null or complete; C or F entered, canonical degC, -45 to 50 degC engineering bound pending supervisor confirmation |
+| Organization | collector_organization | Optional, 1-200 characters or null; private |
+| ORP | ORP_MV | Retired for new observations; accepted on a 0.3.0 revision only when the observation began under 0.1.0/0.2.0; historical values stay valid and publishable |
+
+0.1.0 and 0.2.0 keep their contracts. A revision moves forward only (correction 0.1.0/0.2.0 to 0.3.0, or a still-mutable 0.2.0 draft to 0.3.0); submitted revisions never change. Vocabularies are never translated between versions. None of the new fields is published.

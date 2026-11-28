@@ -1,6 +1,6 @@
 # Deferred: Photo and Audio Capture
 
-**Status: intentionally deferred, not implemented in this release.**
+**Status: intentionally deferred, not implemented in this release.** The supervisor asked for stream photos on 2026-10-20; the design, gates and exit tests for that request are in [FIELD_PHOTOS_DESIGN_2026-11-28.md](FIELD_PHOTOS_DESIGN_2026-11-28.md).
 
 Photo capture, photo-library attachment, and audio-note recording are removed from
 the production iOS and Android apps for the first Phase 11 release. There is no
