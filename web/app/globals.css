@@ -2918,3 +2918,50 @@ textarea:disabled {
   font-weight: 500;
   color: var(--text-muted);
 }
+
+/* ===================================================== account email links ==== */
+.action-bar {
+  display: flex;
+  align-items: center;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.action-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--brand-700);
+  font-weight: 650;
+  font-size: var(--fs-md, 15px);
+  text-decoration: none;
+}
+
+.action-card {
+  text-align: left;
+}
+
+.action-working {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 18px 0 8px;
+  color: var(--text-muted);
+}
+
+.action-working .loading-mark {
+  display: block;
+  width: 44px;
+  height: 52px;
+}
+
+.action-links {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.action-links .btn {
+  justify-content: center;
+  text-decoration: none;
+}
