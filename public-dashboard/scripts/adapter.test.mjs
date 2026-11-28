@@ -226,3 +226,63 @@ test('browser watershed lookups use the same-origin route, validate responses st
   assert.equal((await lookup(10, -77.86, 40.7934)).status, 'error');
   assert.equal(calls.length, 3, 'errors are not cached, so Retry issues a real request');
 });
+
+test('network observations join approved records across sites and fail closed like a single-site series', async () => {
+  const f = fixture();
+  f.rows.measurements.push({ OBJECTID: 2, ...record, parameter_code: 'DO_MG_L', value: 9.4, unit_code: 'mg/L' });
+  f.rows.measurements.push({ OBJECTID: 3, ...record, parameter_code: 'NOT_CHARTED', value: 1, unit_code: 'x' });
+  const records = await f.source.listObservations();
+  assert.equal(records.length, 1);
+  assert.equal(records[0].siteId, record.site_id);
+  assert.equal(records[0].observedAt, new Date(time).toISOString());
+  assert.deepEqual(Object.keys(records[0].measurements).sort(), ['dissolvedOxygen', 'waterTemperature']);
+  assert.equal(records[0].measurements.waterTemperature.value, 0);
+  assert.equal(records[0].measurements.dissolvedOxygen.unit, 'mg/L');
+  const empty = fixture(); empty.rows.observations.length = 0; empty.rows.measurements.length = 0;
+  assert.deepEqual(await empty.source.listObservations(), []);
+  for (const change of [
+    (r) => { r.measurements[0].observation_id = 'orphan'; },
+    (r) => { r.measurements[0].site_id = 'other-site'; },
+    (r) => { r.measurements[0].unit_code = 'degF'; },
+    (r) => { r.measurements.push({ ...r.measurements[0], OBJECTID: 2 }); },
+    (r) => { r.measurements[0].qualifier = '<'; },
+    (r) => { r.measurements[0].collected_at += 1; },
+    (r) => { r.observations.push({ ...r.observations[0], OBJECTID: 2 }); },
+    (r) => { delete r.observations[0].approved_at; },
+  ]) { const g = fixture(); change(g.rows); await assert.rejects(g.source.listObservations()); }
+});
+
+test('chart statistics use only published values: median, range, count, pairing and per-site medians', async () => {
+  const { summarize, pairedPoints, siteMedians, niceTicks, formatRange, formatValue, stepOption } = await import('../components/dashboard/chart-data.ts');
+  assert.equal(summarize([]), null);
+  assert.deepEqual(summarize([3, 0.5, 1]), { count: 3, min: 0.5, max: 3, median: 1 });
+  assert.equal(summarize([4, 1, 3, 2]).median, 2.5);
+  assert.equal(summarize([0]).median, 0, 'zero is a reading, not a missing value');
+  assert.equal(formatRange(summarize([0.5, 3]), 1, 'mg/L'), '0.5 to 3.0 mg/L');
+  assert.equal(formatValue(7.2, 2, 'pH'), '7.20');
+  const at = (d) => new Date(Date.UTC(2026, 5, d)).toISOString();
+  const records = [
+    { observationId: 'a', siteId: 's1', observedAt: at(1), measurements: { discharge: { value: 1.2 }, nitrate: { value: 0.5 } } },
+    { observationId: 'b', siteId: 's1', observedAt: at(2), measurements: { nitrate: { value: 0.7 } } },
+    { observationId: 'c', siteId: 's2', observedAt: at(3), measurements: { discharge: { value: 2.4 } } },
+    { observationId: 'd', siteId: 's2', observedAt: at(4), measurements: { nitrate: { value: 1.1 } } },
+  ];
+  assert.deepEqual(pairedPoints(records, 'discharge', 'nitrate').map((p) => [p.observationId, p.x, p.y]), [['a', 1.2, 0.5]], 'pairs never cross observations');
+  const sites = [{ id: 's1', code: 'A', name: 'A' }, { id: 's2', code: 'B', name: 'B' }, { id: 's3', code: 'C', name: 'C' }];
+  const medians = siteMedians(records, sites, 'nitrate');
+  assert.deepEqual(medians.map((m) => [m.site.id, m.summary.median, m.summary.count]), [['s2', 1.1, 1], ['s1', 0.6, 2]], 'sites without the parameter are left out, not zero');
+  const ticks = niceTicks(0.42, 3.1);
+  assert.ok(ticks[0] <= 0.42 && ticks.at(-1) >= 3.1 && ticks.length >= 3);
+  assert.equal(stepOption(['a', 'b', 'c'], 'a', -1), 'c');
+  assert.equal(stepOption(['a', 'b', 'c'], 'c', 1), 'a');
+});
+
+test('ORP is retired from charts and sediment is shown as not collected, never substituted', async () => {
+  const utils = readFileSync(new URL('../components/dashboard/dashboard-utils.tsx', import.meta.url), 'utf8');
+  assert.match(utils, /key: "oxidationReductionPotential"[^\n]*retired: true/);
+  const options = readFileSync(new URL('../components/dashboard/chart-options.ts', import.meta.url), 'utf8');
+  assert.match(options, /sediment: \{ id: "sediment", label: "Sediment", name: "sediment", parameter: null/);
+  assert.ok(!/oxidationReductionPotential/.test(options));
+  const catalog = JSON.parse(readFileSync(new URL('../../config/production_measurement_catalog.json', import.meta.url)));
+  assert.equal(catalog.measurements.find((m) => m.uiKey === 'totalSuspendedSolids').support, 'FEATURE_GATED');
+});

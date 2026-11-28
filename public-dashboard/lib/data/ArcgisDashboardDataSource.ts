@@ -1,4 +1,4 @@
-import type { DashboardDataSource, DashboardParameter, DashboardSite, LatestSiteCondition, DashboardObservationSeriesPoint } from "./DashboardDataSource";
+import type { DashboardDataSource, DashboardMeasurement, DashboardObservationRecord, DashboardParameter, DashboardSite, LatestSiteCondition, DashboardObservationSeriesPoint } from "./DashboardDataSource";
 
 export const parameterFields: Record<DashboardParameter, { code: string; field: string | null; unit: string; label: string }> = {
   waterTemperature: { code: "WATER_TEMP_C", field: "temp_c", unit: "degC", label: "°C" },
@@ -175,6 +175,37 @@ export class ArcgisDashboardDataSource implements DashboardDataSource {
     const rows = await this.query("latest", `site_id=${sql(siteId)}`);
     if (rows.length > 1) throw new Error("Duplicate latest conditions require source review.");
     return rows.length ? this.condition(rows[0]) : null;
+  }
+
+  /**
+   * Every approved public measurement, grouped by observation. Uses the same checks as a single-site series:
+   * each measurement needs exactly one matching approved observation (same site and collection time), the
+   * canonical unit and no qualifier. Parameter codes the dashboard does not chart are ignored, not displayed.
+   */
+  async listObservations(): Promise<DashboardObservationRecord[]> {
+    const byCode = new Map((Object.entries(parameterFields) as [DashboardParameter, typeof parameterFields[DashboardParameter]][]).map(([parameter, p]) => [p.code, { parameter, ...p }]));
+    const [observations, measurements] = await Promise.all([this.query("observations"), this.query("measurements")]);
+    const records = new Map<string, DashboardObservationRecord>();
+    for (const a of observations) {
+      const observationId = text(a.observation_id);
+      if (records.has(observationId)) throw new Error("Duplicate public observations require source review.");
+      iso(a.approved_at);
+      records.set(observationId, { observationId, siteId: text(a.site_id), observedAt: iso(a.collected_at), measurements: {} });
+    }
+    for (const a of measurements) {
+      const definition = byCode.get(text(a.parameter_code));
+      if (!definition) continue;
+      const record = records.get(text(a.observation_id));
+      const observedAt = iso(a.collected_at);
+      if (!record || a.site_id !== record.siteId || observedAt !== record.observedAt || record.measurements[definition.parameter]) {
+        throw new Error("The public measurement does not have a unique matching approved observation.");
+      }
+      if (a.qualifier != null && a.qualifier !== "") throw new Error("This measurement has a qualifier that needs scientific interpretation before plotting.");
+      if (a.unit_code !== definition.unit) throw new Error("A measurement has an unexpected unit; no silent conversion was applied.");
+      const measurement: DashboardMeasurement = { parameter: definition.parameter, value: number(a.value), unit: definition.label, observedAt };
+      record.measurements[definition.parameter] = measurement;
+    }
+    return [...records.values()].sort((a, b) => a.observedAt.localeCompare(b.observedAt) || a.observationId.localeCompare(b.observationId));
   }
 
   async getObservationSeries(siteId: string, parameter: DashboardParameter, startIso?: string, endIso?: string): Promise<DashboardObservationSeriesPoint[]> {

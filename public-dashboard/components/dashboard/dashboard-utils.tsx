@@ -9,6 +9,8 @@ export const parameterDefinitions: Array<{
   decimals: number;
   /** Charted from the approved measurement table only; the public latest-condition view has no field for it. */
   seriesOnly?: boolean;
+  /** No longer collected. Never charted; a published reading still shows in the latest readings if one exists. */
+  retired?: boolean;
 }> = [
   { key: "waterTemperature", label: "Water Temperature", shortLabel: "Temperature", glyph: "°C", decimals: 1 },
   { key: "ph", label: "pH", shortLabel: "pH", glyph: "pH", decimals: 2 },
@@ -17,7 +19,7 @@ export const parameterDefinitions: Array<{
   { key: "nitrate", label: "Nitrate (as N)", shortLabel: "Nitrate", glyph: "N", decimals: 2 },
   { key: "dissolvedOxygenSaturation", label: "Dissolved Oxygen Saturation", shortLabel: "DO saturation", glyph: "%", decimals: 1 },
   { key: "totalDissolvedSolids", label: "Total Dissolved Solids", shortLabel: "TDS", glyph: "TDS", decimals: 1 },
-  { key: "oxidationReductionPotential", label: "Oxidation-Reduction Potential", shortLabel: "ORP", glyph: "mV", decimals: 0 },
+  { key: "oxidationReductionPotential", label: "Oxidation-Reduction Potential", shortLabel: "ORP", glyph: "mV", decimals: 0, retired: true },
   { key: "chloride", label: "Chloride", shortLabel: "Chloride", glyph: "Cl", decimals: 2 },
   { key: "sulfate", label: "Sulfate", shortLabel: "Sulfate", glyph: "SO₄", decimals: 2 },
   { key: "phosphate", label: "Phosphate (as P)", shortLabel: "Phosphate", glyph: "P", decimals: 2 },
@@ -61,8 +63,17 @@ export function rangeStart(range: RangeName, timestamps: string[]) {
   return latest - days * 24 * 60 * 60 * 1000;
 }
 
+/** Parameters the charts can show. ORP is no longer collected and is never charted. */
+export const chartParameterDefinitions = parameterDefinitions.filter((parameter) => !parameter.retired);
+
 /** Parameters the latest-condition view can report; series-only parameters appear in charts instead. */
-export const latestParameterDefinitions = parameterDefinitions.filter((parameter) => !parameter.seriesOnly);
+export const latestParameterDefinitions = parameterDefinitions.filter((parameter) => !parameter.seriesOnly && !parameter.retired);
+
+/** Retired parameters appear in the latest readings only when the published sample actually carries them. */
+export function latestRowsFor(condition: LatestSiteCondition) {
+  return parameterDefinitions.filter((parameter) => !parameter.seriesOnly &&
+    (!parameter.retired || condition.measurements.some((measurement) => measurement.parameter === parameter.key)));
+}
 
 export function completenessFor(condition: LatestSiteCondition | null | undefined) {
   if (!condition) return "missing" as const;

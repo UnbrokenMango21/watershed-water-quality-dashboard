@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { DashboardSite, LatestSiteCondition } from "@/lib/data/DashboardDataSource";
-import { CalciteIcon, completenessFor, completenessLabel, formatDateTime, latestParameterDefinitions as parameterDefinitions } from "./dashboard-utils";
+import { CalciteIcon, completenessFor, completenessLabel, formatDateTime, latestParameterDefinitions as parameterDefinitions, latestRowsFor } from "./dashboard-utils";
 import { ParameterRow } from "./ParameterRow";
 
 export function SiteDetail({ site, condition }: { site: DashboardSite | null; condition: LatestSiteCondition | null }) {
@@ -51,7 +51,7 @@ export function SiteDetail({ site, condition }: { site: DashboardSite | null; co
           )}
         </div>
         <div className="metric-list">
-          {parameterDefinitions.map((parameter) => <ParameterRow key={parameter.key} label={parameter.label} glyph={parameter.glyph} decimals={parameter.decimals} current={condition.measurements.find((measurement) => measurement.parameter === parameter.key)} previous={condition.previousMeasurements?.[parameter.key]} />)}
+          {latestRowsFor(condition).map((parameter) => <ParameterRow key={parameter.key} label={parameter.label} glyph={parameter.glyph} decimals={parameter.decimals} current={condition.measurements.find((measurement) => measurement.parameter === parameter.key)} previous={condition.previousMeasurements?.[parameter.key]} />)}
         </div>
       </section>
 

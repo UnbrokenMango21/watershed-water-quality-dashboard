@@ -1,6 +1,8 @@
+import { parameterFields } from "./ArcgisDashboardDataSource";
 import type {
   DashboardDataSource,
   DashboardMeasurement,
+  DashboardObservationRecord,
   DashboardObservationSeriesPoint,
   DashboardParameter,
   DashboardSite,
@@ -27,34 +29,41 @@ export const demoSites: DashboardSite[] = [
   { id: "demo-juniata", code: "DEMO-JR-08", name: "Demo Juniata River Site", county: "Huntingdon County", watershed: "Juniata River", siteType: "River", longitude: -78.012, latitude: 40.485 },
 ];
 
-const m = (parameter: DashboardParameter, value: number, unit: string, observedAt = observationDates.at(-1)!): DashboardMeasurement => ({
+// Demo units always match the production labels, so demo charts show the same canonical units.
+const m = (parameter: DashboardParameter, value: number, observedAt = observationDates.at(-1)!): DashboardMeasurement => ({
   parameter,
   value,
-  unit,
+  unit: parameterFields[parameter].label,
   observedAt,
 });
 
+// Invented demo readings, labeled as demo in the interface. Never a production fallback.
 const latestMeasurements: Record<string, DashboardMeasurement[]> = {
   "demo-spring": [
-    m("waterTemperature", 17.8, "°C"), m("ph", 7.42, "pH"), m("dissolvedOxygen", 9.1, "mg/L"), m("specificConductivity", 286, "µS/cm"), m("nitrate", 0.64, "mg/L"),
+    m("waterTemperature", 17.8), m("ph", 7.42), m("dissolvedOxygen", 9.1), m("specificConductivity", 286), m("nitrate", 0.64),
+    m("dissolvedOxygenSaturation", 96.2), m("totalDissolvedSolids", 186), m("chloride", 31.4), m("sulfate", 18.6), m("phosphate", 0.042), m("discharge", 1.85),
   ],
   "demo-penns": [
-    m("waterTemperature", 19.3, "°C"), m("ph", 7.71, "pH"), m("dissolvedOxygen", 8.5, "mg/L"), m("specificConductivity", 214, "µS/cm"), m("nitrate", 0.31, "mg/L"),
+    m("waterTemperature", 19.3), m("ph", 7.71), m("dissolvedOxygen", 8.5), m("specificConductivity", 214), m("nitrate", 0.31),
+    m("totalDissolvedSolids", 139), m("chloride", 14.2), m("sulfate", 12.1), m("phosphate", 0.021), m("discharge", 3.4),
   ],
   "demo-bald-eagle": [
-    m("waterTemperature", 20.6, "°C"), m("ph", 7.33, "pH"), m("dissolvedOxygen", 7.8, "mg/L"), m("specificConductivity", 331, "µS/cm"),
+    m("waterTemperature", 20.6), m("ph", 7.33), m("dissolvedOxygen", 7.8), m("specificConductivity", 331),
+    m("chloride", 38.9), m("sulfate", 22.4), m("discharge", 2.6),
   ],
   "demo-little-juniata": [
-    m("waterTemperature", 18.9, "°C"), m("ph", 7.56, "pH"), m("dissolvedOxygen", 8.8, "mg/L"), m("specificConductivity", 268, "µS/cm"), m("nitrate", 0.48, "mg/L"),
+    m("waterTemperature", 18.9), m("ph", 7.56), m("dissolvedOxygen", 8.8), m("specificConductivity", 268), m("nitrate", 0.48),
+    m("totalDissolvedSolids", 174), m("chloride", 24.7), m("sulfate", 16.3), m("phosphate", 0.035), m("discharge", 6.2),
   ],
   "demo-kish": [
-    m("waterTemperature", 21.2, "°C"), m("ph", 7.18, "pH"), m("nitrate", 0.82, "mg/L"),
+    m("waterTemperature", 21.2), m("ph", 7.18), m("nitrate", 0.82), m("phosphate", 0.058),
   ],
   "demo-black-moshannon": [
-    m("waterTemperature", 16.4, "°C"), m("ph", 6.91, "pH"),
+    m("waterTemperature", 16.4), m("ph", 6.91),
   ],
   "demo-juniata": [
-    m("waterTemperature", 22.1, "°C"), m("ph", 7.49, "pH"), m("dissolvedOxygen", 7.6, "mg/L"), m("specificConductivity", 302, "µS/cm"), m("nitrate", 0.57, "mg/L"),
+    m("waterTemperature", 22.1), m("ph", 7.49), m("dissolvedOxygen", 7.6), m("specificConductivity", 302), m("nitrate", 0.57),
+    m("totalDissolvedSolids", 196), m("chloride", 27.8), m("sulfate", 19.9), m("phosphate", 0.047), m("discharge", 11.8),
   ],
 };
 
@@ -66,16 +75,20 @@ const offsets: Partial<Record<DashboardParameter, number[]>> = {
   specificConductivity: [-24, -11, 8, 19, 12, 0],
   totalDissolvedSolids: [-12, -7, 3, 8, 4, 0],
   oxidationReductionPotential: [-14, -8, 5, 11, 6, 0],
-  chloride: [-0.08, -0.03, 0.02, 0.04, 0.01, 0],
-  sulfate: [-0.06, -0.02, 0.01, 0.03, 0.02, 0],
+  chloride: [-4.2, -2.1, 1.3, 3.4, 1.6, 0],
+  sulfate: [-2.8, -1.2, 0.6, 2.1, 0.9, 0],
   nitrate: [-0.12, -0.08, -0.02, 0.05, 0.03, 0],
-  phosphate: [-0.02, -0.01, 0.01, 0.02, 0.01, 0],
+  phosphate: [-0.008, -0.004, 0.003, 0.011, 0.005, 0],
   discharge: [0.4, 0.1, -0.2, 0.8, 0.3, 0],
 };
 
+// Discharge varies with stream size, so the demo pattern scales with each site's base flow.
+const dischargeFactors = [1.7, 1.25, 0.8, 2.1, 1.35, 1];
+
 const roundFor = (parameter: DashboardParameter, value: number) => {
-  if (parameter === "specificConductivity") return Math.round(value);
-  if (parameter === "ph" || parameter === "nitrate") return Math.round(value * 100) / 100;
+  if (parameter === "specificConductivity" || parameter === "totalDissolvedSolids") return Math.round(value);
+  if (parameter === "phosphate" || parameter === "discharge") return Math.round(value * 1000) / 1000;
+  if (parameter === "ph" || parameter === "nitrate" || parameter === "chloride" || parameter === "sulfate") return Math.round(value * 100) / 100;
   return Math.round(value * 10) / 10;
 };
 
@@ -95,7 +108,9 @@ for (const site of demoSites) {
     const points = observationDates.map((observedAt, index) => ({
       observationId: `${site.id}-${measurement.parameter}-${index + 1}`,
       parameter: measurement.parameter,
-      value: roundFor(measurement.parameter, measurement.value + parameterOffsets[index]),
+      value: roundFor(measurement.parameter, measurement.parameter === "discharge"
+        ? measurement.value * dischargeFactors[index]
+        : measurement.value + parameterOffsets[index]),
       unit: measurement.unit,
       observedAt,
     }));
@@ -127,6 +142,20 @@ export class MockDashboardDataSource implements DashboardDataSource {
 
   async listLatestSiteConditions(): Promise<LatestSiteCondition[]> {
     return structuredClone([...conditionsBySite.values()]);
+  }
+
+  async listObservations(): Promise<DashboardObservationRecord[]> {
+    const records: DashboardObservationRecord[] = [];
+    for (const [siteId, points] of seriesBySite) {
+      observationDates.forEach((observedAt, index) => {
+        const measurements: DashboardObservationRecord["measurements"] = {};
+        for (const point of points) {
+          if (point.observedAt === observedAt) measurements[point.parameter] = { parameter: point.parameter, value: point.value, unit: point.unit, observedAt };
+        }
+        if (Object.keys(measurements).length) records.push({ observationId: `${siteId}-observation-${index + 1}`, siteId, observedAt, measurements });
+      });
+    }
+    return records.sort((a, b) => a.observedAt.localeCompare(b.observedAt) || a.observationId.localeCompare(b.observationId));
   }
 
   async getLatestSiteCondition(siteId: string): Promise<LatestSiteCondition | null> {
