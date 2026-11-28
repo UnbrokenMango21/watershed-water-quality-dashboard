@@ -18,14 +18,15 @@ import QueueRail from '@/components/QueueRail';
 
 export default function ReviewLayout({ children }: { children: ReactNode }) {
   const segment = useSelectedLayoutSegment();
-  const selectedId = segment ? decodeURIComponent(segment) : null;
+  // /review/sites/[siteId] is the site history pane, not a submission record.
+  const selectedId = segment && segment !== 'sites' ? decodeURIComponent(segment) : null;
 
   return (
     <AuthGate>
       <QueueProvider>
         {/* data-mode drives the narrow-screen behaviour: below 1024px the rail
             and the record take turns rather than squeezing side by side. */}
-        <div className="workspace" data-mode={selectedId ? 'record' : 'list'}>
+        <div className="workspace" data-mode={segment ? 'record' : 'list'}>
           <QueueRail selectedId={selectedId} />
           <main className="record">{children}</main>
         </div>

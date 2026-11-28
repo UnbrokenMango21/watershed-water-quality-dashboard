@@ -9,8 +9,15 @@ import {
   assertFails
 } from '@firebase/rules-unit-testing';
 import {
+  collection,
+  documentId,
   doc,
   getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  where,
   setDoc,
   updateDoc,
   deleteDoc,
@@ -247,6 +254,45 @@ test('reviewer reads need an active reviewer profile, matching the review API', 
   await assertSucceeds(getDoc(doc(adminDb, 'users/collector-b')));
   await seed('users/reviewer-1', { display_name: 'Reviewer One', role: 'QC_REVIEWER', active: false });
   await assertFails(read('reviewer-1', { role: 'QC_REVIEWER' }));
+});
+
+test('site history and supervisor export list queries are reviewer-only under the existing rules', async () => {
+  const otherSubmissionId = '55555555-5555-4555-8555-555555555555';
+  const otherRevisionId = '66666666-6666-4666-8666-666666666666';
+  await seed(`submissions/${submissionId}`, draftSubmission({ status: 'APPROVED', review_decision: 'APPROVE', reviewed_revision_id: revisionId }));
+  await seed(`submissions/${submissionId}/revisions/${revisionId}`, draftRevision({ revision_status: 'SUBMITTED' }));
+  await seed(`submissions/${submissionId}/revisions/${revisionId}/measurements/m-1`, measurement('m-1'));
+  await seed(`submissions/${otherSubmissionId}`, draftSubmission({ submission_id: otherSubmissionId, collector_user_id: 'collector-b',
+    current_revision_id: otherRevisionId, status: 'PENDING_REVIEW' }));
+  await seed('users/reviewer-1', { display_name: 'Reviewer One', role: 'QC_REVIEWER', active: true });
+  await seed('users/admin-1', { display_name: 'Admin One', role: 'ADMIN', active: true });
+  await seed('users/reviewer-inactive', { display_name: 'Inactive', role: 'QC_REVIEWER', active: false });
+
+  // The exact query shapes web/lib/data.ts uses: site_id equality or status-in, paged by document ID.
+  const bySite = db => query(collection(db, 'submissions'), where('site_id', '==', siteId), orderBy(documentId(), 'asc'), limit(101));
+  const approved = db => query(collection(db, 'submissions'), where('status', 'in', ['APPROVED', 'PUBLISHING', 'PUBLISH_FAILED', 'PUBLISHED']),
+    orderBy(documentId(), 'asc'), limit(101));
+  const everything = db => query(collection(db, 'submissions'), orderBy(documentId(), 'asc'), limit(101));
+
+  for (const [uid, claims] of [['reviewer-1', { role: 'QC_REVIEWER' }], ['admin-1', { role: 'ADMIN' }]]) {
+    const db = env.authenticatedContext(uid, claims).firestore();
+    assert.equal((await assertSucceeds(getDocs(bySite(db)))).size, 2);
+    assert.deepEqual((await assertSucceeds(getDocs(approved(db)))).docs.map(d => d.id), [submissionId]);
+    assert.equal((await assertSucceeds(getDocs(everything(db)))).size, 2);
+    assert.equal((await assertSucceeds(getDocs(collection(db, `submissions/${submissionId}/revisions`)))).size, 1);
+    assert.equal((await assertSucceeds(getDocs(collection(db, `submissions/${submissionId}/revisions/${revisionId}/measurements`)))).size, 1);
+  }
+
+  // A collector cannot list a site or the archive (the result would include another collector's record),
+  // and an inactive reviewer profile is refused at once.
+  const collectorDb = env.authenticatedContext('collector-a').firestore();
+  await assertFails(getDocs(bySite(collectorDb)));
+  await assertFails(getDocs(approved(collectorDb)));
+  await assertFails(getDocs(everything(collectorDb)));
+  const inactiveDb = env.authenticatedContext('reviewer-inactive', { role: 'QC_REVIEWER' }).firestore();
+  await assertFails(getDocs(bySite(inactiveDb)));
+  await assertFails(getDocs(approved(inactiveDb)));
+  await assertFails(getDocs(collection(inactiveDb, `submissions/${otherSubmissionId}/revisions`)));
 });
 
 test('collector can transition own submission DRAFT to SUBMITTED', async () => {

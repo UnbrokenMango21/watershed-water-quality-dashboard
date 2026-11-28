@@ -502,6 +502,11 @@ export default function RecordView({ detail, user }: { detail: SubmissionDetail;
           {context.length > 0 ? (
             <p className="record-sub">{context.join(', ')}</p>
           ) : null}
+          {submission.site_id ? (
+            <p className="record-sub record-site-link">
+              <Link href={`/review/sites/${encodeURIComponent(submission.site_id)}`}>All submissions for this site</Link>
+            </p>
+          ) : null}
         </div>
         <div className="record-tools">
           <CopyLinkButton />

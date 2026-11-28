@@ -1,10 +1,12 @@
 "use client";
 
 import type { DashboardObservationSeriesPoint, DashboardParameter, DashboardSite } from "@/lib/data/DashboardDataSource";
-import { CalciteIcon, parameterDefinitions, ranges, type RangeName } from "./dashboard-utils";
+import { formatRange, formatValue, summarize } from "./chart-data";
+import { ChartStepper } from "./ChartControls";
+import { CalciteIcon, chartParameterDefinitions as parameterDefinitions, ranges, type RangeName } from "./dashboard-utils";
 import { TrendChart } from "./TrendChart";
 
-export function ChartPanel({ site, sourceConnected, recordsLoading, activeParameter, activeRange, points, onParameter, onRange, onExport, loading, error, onRetry }: {
+export function ChartPanel({ site, sourceConnected, recordsLoading, activeParameter, activeRange, points, allPoints, onParameter, onRange, onExport, loading, error, onRetry }: {
   recordsLoading: boolean;
   site: DashboardSite | null;
   loading?: boolean;
@@ -14,11 +16,13 @@ export function ChartPanel({ site, sourceConnected, recordsLoading, activeParame
   activeParameter: DashboardParameter;
   activeRange: RangeName;
   points: DashboardObservationSeriesPoint[];
+  /** The whole published record for this site and parameter, for the range, median and sample count. */
+  allPoints: DashboardObservationSeriesPoint[];
   onParameter: (parameter: DashboardParameter) => void;
   onRange: (range: RangeName) => void;
   onExport: () => void;
 }) {
-  const definition = parameterDefinitions.find((parameter) => parameter.key === activeParameter)!;
+  const definition = parameterDefinitions.find((parameter) => parameter.key === activeParameter) ?? parameterDefinitions[0];
 
   if (!site) {
     return (
@@ -43,7 +47,12 @@ export function ChartPanel({ site, sourceConnected, recordsLoading, activeParame
       <div className="trend-toolbar">
         <div className="trend-title-block">
           <span className="eyebrow">Readings over time</span>
-          <div className="trend-title-line"><h2 id="trend-heading">{definition.label}</h2><span className="trend-site-name">{site.name}</span></div>
+          <div className="trend-title-line">
+            <ChartStepper options={parameterDefinitions} current={definition} labelFor={(parameter) => parameter.label} onChange={(parameter) => onParameter(parameter.key)}>
+              <h2 id="trend-heading">{definition.label}</h2>
+            </ChartStepper>
+            <span className="trend-site-name">{site.name}</span>
+          </div>
         </div>
         <div className="chart-actions">
           <div className="range-controls" aria-label="Time range">
@@ -55,12 +64,15 @@ export function ChartPanel({ site, sourceConnected, recordsLoading, activeParame
         </div>
       </div>
 
-      <label className="parameter-select-wrap">
-        <span>Parameter</span>
-        <select aria-label="Water quality parameter" value={activeParameter} onChange={(event) => onParameter(event.target.value as DashboardParameter)}>
-          {parameterDefinitions.map((parameter) => <option key={parameter.key} value={parameter.key}>{parameter.label}</option>)}
-        </select>
-      </label>
+      <div className="trend-subbar">
+        <label className="parameter-select-wrap">
+          <span>Parameter</span>
+          <select aria-label="Water quality parameter" value={activeParameter} onChange={(event) => onParameter(event.target.value as DashboardParameter)}>
+            {parameterDefinitions.map((parameter) => <option key={parameter.key} value={parameter.key}>{parameter.label}</option>)}
+          </select>
+        </label>
+        {loading || error ? null : <RecordSummary points={allPoints} decimals={definition.decimals} label={definition.label} />}
+      </div>
 
       <div className="parameter-tabs" role="group" aria-label="Water quality parameter">
         {parameterDefinitions.slice(0, 5).map((parameter) => (
@@ -72,5 +84,20 @@ export function ChartPanel({ site, sourceConnected, recordsLoading, activeParame
 
       {loading ? <div className="chart-context-empty" role="status">Loading approved observations…</div> : error ? <div className="chart-context-empty" role="alert"><span>Readings over time could not be loaded.</span><button type="button" onClick={onRetry}>Try again</button></div> : <TrendChart points={points} label={definition.label} decimals={definition.decimals} />}
     </section>
+  );
+}
+
+/** Range, median and sample count over the site's whole published record, not just the visible range. */
+function RecordSummary({ points, decimals, label }: { points: DashboardObservationSeriesPoint[]; decimals: number; label: string }) {
+  const summary = summarize(points.map((point) => point.value));
+  const unit = points[0]?.unit ?? "";
+  if (!summary) return <p className="record-summary" aria-live="polite">No published {label === "pH" ? "pH" : label.toLowerCase()} measurements at this site.</p>;
+  return (
+    <p className="record-summary" aria-live="polite">
+      <span className="record-summary-scope">Whole record</span>
+      <span>Range <strong>{formatRange(summary, decimals, unit)}</strong></span>
+      <span>Median <strong>{formatValue(summary.median, decimals, unit)}</strong></span>
+      <span><strong>{summary.count}</strong> {summary.count === 1 ? "sample" : "samples"}</span>
+    </p>
   );
 }

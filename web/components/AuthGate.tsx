@@ -101,6 +101,7 @@ function AppBar({ session }: { session: ReviewerSession | null }) {
       {session ? (
         <div className="appbar-actions">
           <a className="btn" href="/my-observations">My observations</a>
+          {(session.role === 'QC_REVIEWER' || session.role === 'ADMIN') && <a className="btn" href="/export">Data export</a>}
           {session.role === 'ADMIN' && <a className="btn" href="/admin/access">Access requests</a>}
           <a className="icon-btn" href="/help" aria-label="Reviewer help" data-tooltip="Reviewer help">
             <Icon name="help" size={17} />

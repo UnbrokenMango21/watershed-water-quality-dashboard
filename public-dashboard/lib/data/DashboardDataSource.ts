@@ -43,8 +43,18 @@ export interface DashboardObservationSeriesPoint extends DashboardMeasurement {
   observationId: string;
 }
 
+/** One approved public observation with every published measurement it carries, keyed by parameter. */
+export interface DashboardObservationRecord {
+  observationId: string;
+  siteId: string;
+  observedAt: string;
+  measurements: Partial<Record<DashboardParameter, DashboardMeasurement>>;
+}
+
 export interface DashboardDataSource {
   listSites(): Promise<DashboardSite[]>;
+  /** Every approved public observation across all sites, for network charts. */
+  listObservations(): Promise<DashboardObservationRecord[]>;
   listLatestSiteConditions(): Promise<LatestSiteCondition[]>;
   getLatestSiteCondition(siteId: string): Promise<LatestSiteCondition | null>;
   getObservationSeries(
