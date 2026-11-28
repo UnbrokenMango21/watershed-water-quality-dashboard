@@ -1036,6 +1036,29 @@ final class AppModel {
         }
     }
 
+    var isDeletingAccount = false
+
+    func deleteAccount() {
+        guard connection == .online, let remote, let uid = ownerUID else {
+            authError = "A network connection is required to delete your account."
+            return
+        }
+        isDeletingAccount = true
+        Task {
+            do {
+                try await remote.deleteAccount()
+                try? store.purge(ownerUID: uid)
+                draft = nil
+                showAccount = false
+                authNotice = "Your account was deleted. Observations you submitted stay in the research record without your name."
+            } catch {
+                Self.authLog.error("Account deletion failed: \((error as NSError).code, privacy: .public)")
+                authError = (error as? LocalizedError)?.errorDescription ?? "Your account could not be deleted. Try again."
+            }
+            isDeletingAccount = false
+        }
+    }
+
     func signOut() {
         Self.authLog.info("Sign-out requested")
         do { try remote?.signOut(); showAccount = false }

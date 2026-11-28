@@ -11,6 +11,7 @@ const publicSans = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://watershedwatch.app"),
   title: { default: "Watershed Watch", template: "%s | Watershed Watch" },
   description:
     "Water quality readings from Central Pennsylvania streams, collected in the field and reviewed by a person before they are published.",

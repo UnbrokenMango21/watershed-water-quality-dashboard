@@ -198,6 +198,20 @@ data class ValidationFlagEntity(
 
 @Dao
 interface MobileDao {
+    /** Everything this phone holds for one account, removed after that account is deleted. */
+    @Transaction
+    suspend fun purgeOwner(ownerUid: String) {
+        purgeDrafts(ownerUid); purgeObservations(ownerUid); purgeRevisions(ownerUid); purgeMeasurements(ownerUid)
+        purgeAttachments(ownerUid); purgeQueue(ownerUid); purgeFlags(ownerUid)
+    }
+    @Query("DELETE FROM drafts WHERE owner_uid = :ownerUid") suspend fun purgeDrafts(ownerUid: String)
+    @Query("DELETE FROM observations WHERE owner_uid = :ownerUid") suspend fun purgeObservations(ownerUid: String)
+    @Query("DELETE FROM revisions WHERE owner_uid = :ownerUid") suspend fun purgeRevisions(ownerUid: String)
+    @Query("DELETE FROM measurements WHERE owner_uid = :ownerUid") suspend fun purgeMeasurements(ownerUid: String)
+    @Query("DELETE FROM attachments WHERE owner_uid = :ownerUid") suspend fun purgeAttachments(ownerUid: String)
+    @Query("DELETE FROM sync_queue WHERE owner_uid = :ownerUid") suspend fun purgeQueue(ownerUid: String)
+    @Query("DELETE FROM validation_flags WHERE owner_uid = :ownerUid") suspend fun purgeFlags(ownerUid: String)
+
     @Query("SELECT * FROM drafts WHERE owner_uid = :ownerUid ORDER BY last_saved_at DESC LIMIT 1")
     suspend fun draft(ownerUid: String): DraftEntity?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putDraft(value: DraftEntity)

@@ -438,6 +438,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    var deletingAccount by mutableStateOf(false)
+        private set
+
+    fun deleteAccount() {
+        val owner = account ?: return
+        if (connection != ConnectionState.Online) { authError = "A network connection is required to delete your account."; return }
+        deletingAccount = true
+        authError = null
+        viewModelScope.launch {
+            graph.collaboration.deleteAccount().onSuccess {
+                graph.database.dao().purgeOwner(owner.uid)
+                draft = null
+                signOut()
+                authNotice = "Your account was deleted. Observations you submitted stay in the research record without your name."
+            }.onFailure { authError = it.message ?: "Your account could not be deleted. Try again." }
+            deletingAccount = false
+        }
+    }
+
     fun signOut() {
         remoteListener?.close()
         remoteListener = null

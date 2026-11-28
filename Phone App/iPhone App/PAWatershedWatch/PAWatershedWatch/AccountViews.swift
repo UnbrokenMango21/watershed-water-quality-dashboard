@@ -3,7 +3,7 @@ import SwiftUI
 /// Links that belong in Settings once the program publishes them. Each row appears only when its URL
 /// is set, so the app never shows a placeholder or a dead link.
 enum AppLinks {
-    static let privacyPolicy: URL? = nil
+    static let privacyPolicy: URL? = URL(string: "https://watershedwatch.app/privacy")
     static let support: URL? = nil
 }
 
@@ -17,6 +17,7 @@ enum AppBuildInfo {
 struct AccountView: View {
     let model: AppModel
     @State private var confirmSignOut = false
+    @State private var confirmDelete = false
     @State private var showAbout = false
     @State private var showSignInResult = false
     @Environment(\.dismiss) private var dismiss
@@ -137,6 +138,22 @@ struct AccountView: View {
                         .foregroundStyle(FieldTheme.alert)
                 }
                 .listRowBackground(FieldTheme.surface)
+
+                Section {
+                    Button(role: .destructive) { confirmDelete = true } label: {
+                        if model.isDeletingAccount {
+                            HStack { ProgressView(); Text("Deleting account…") }
+                        } else {
+                            Text("Delete Account")
+                        }
+                    }
+                    .foregroundStyle(FieldTheme.alert)
+                    .disabled(model.isDeletingAccount)
+                    .accessibilityIdentifier("account.delete")
+                } footer: {
+                    Text("Deletes your sign-in, profile and unsent drafts. Observations you already submitted stay in the research record, shown as \"Former volunteer\".")
+                }
+                .listRowBackground(FieldTheme.surface)
             }
             .fieldScreen()
             .navigationTitle("Account")
@@ -145,6 +162,12 @@ struct AccountView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
+            }
+            .alert("Delete your account?", isPresented: $confirmDelete) {
+                Button("Delete Account", role: .destructive) { model.deleteAccount() }
+                Button("Cancel", role: .cancel) { }
+            } message: {
+                Text("This can't be undone. Your sign-in, profile and unsent drafts are removed. Submitted observations stay in the research record without your name.")
             }
             .alert("Sign out of Watershed Watch?", isPresented: $confirmSignOut) {
                 Button("Sign Out", role: .destructive) { model.signOut() }

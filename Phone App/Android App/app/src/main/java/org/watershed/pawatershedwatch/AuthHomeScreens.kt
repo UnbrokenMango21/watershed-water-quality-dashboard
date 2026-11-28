@@ -63,6 +63,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -507,6 +508,26 @@ fun AccountScreen(model: AppViewModel, onProposals: () -> Unit = {}) {
                     Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text("Sign Out")
+                }
+                var confirmDelete by remember { mutableStateOf(false) }
+                TextButton(
+                    onClick = { confirmDelete = true },
+                    enabled = !model.authWorking && !model.deletingAccount,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(if (model.deletingAccount) "Deleting account…" else "Delete Account", color = MaterialTheme.colorScheme.error) }
+                Text(
+                    "Deletes your sign-in, profile and unsent drafts. Observations you already submitted stay in the research record, shown as \"Former volunteer\".",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (confirmDelete) {
+                    AlertDialog(
+                        onDismissRequest = { confirmDelete = false },
+                        title = { Text("Delete your account?") },
+                        text = { Text("This can't be undone. Your sign-in, profile and unsent drafts are removed. Submitted observations stay in the research record without your name.") },
+                        confirmButton = { TextButton(onClick = { confirmDelete = false; model.deleteAccount() }) { Text("Delete Account", color = MaterialTheme.colorScheme.error) } },
+                        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+                    )
                 }
             }
         }

@@ -709,6 +709,7 @@ private struct DraftPayload: Codable {
     func updateRemoteState(ownerUID: String, submissionID: UUID, workflow: WorkflowState, sync: SyncState, correctionReason: String?, validation: ValidationSummary?, flags: [ValidationFlag]) throws
     func queue(ownerUID: String) throws -> [LocalSyncQueueEntity]
     func markQueue(_ item: LocalSyncQueueEntity, state: String, error: String?) throws
+    func purge(ownerUID: String) throws
 }
 
 @MainActor final class LocalMobileStore: LocalMobileRepository {
@@ -893,6 +894,17 @@ private struct DraftPayload: Codable {
             }
     }
 
+    /// Removes everything this phone holds for one account, after that account is deleted.
+    func purge(ownerUID: String) throws {
+        try context.delete(model: LocalDraftEntity.self, where: #Predicate { $0.ownerUID == ownerUID })
+        try context.delete(model: LocalObservationEntity.self, where: #Predicate { $0.ownerUID == ownerUID })
+        try context.delete(model: LocalRevisionEntity.self, where: #Predicate { $0.ownerUID == ownerUID })
+        try context.delete(model: LocalSyncQueueEntity.self, where: #Predicate { $0.ownerUID == ownerUID })
+        try context.delete(model: LocalValidationFlagEntity.self, where: #Predicate { $0.ownerUID == ownerUID })
+        try context.delete(model: LocalAttachmentEntity.self, where: #Predicate { $0.ownerUID == ownerUID })
+        try context.save()
+    }
+
     func deleteDraft(ownerUID: String, submissionID: UUID) throws {
         let key = submissionID.uuidString.lowercased()
         let drafts = try context.fetch(FetchDescriptor<LocalDraftEntity>()).filter { $0.ownerUID == ownerUID && $0.submissionID == key }
@@ -1067,6 +1079,7 @@ enum GoogleSignInFailure: LocalizedError {
     func refreshAccount() async throws -> User
     func updateDisplayName(_ name: String) async throws
     func signOut() throws
+    func deleteAccount() async throws
     func fetchSites() async throws -> [Site]
     func saveFieldDraft(_ snapshot: CanonicalSnapshot) async throws
     func sync(_ snapshot: CanonicalSnapshot) async throws -> WorkflowState
@@ -1165,6 +1178,15 @@ enum GoogleSignInFailure: LocalizedError {
     func signOut() throws {
         GIDSignIn.sharedInstance.signOut()
         try Auth.auth().signOut()
+    }
+
+    /// Server-side deletion keeps submitted science with personal attribution removed, deletes
+    /// drafts, the profile and the sign-in account (profile/account_deletion.mjs).
+    func deleteAccount() async throws {
+        guard let user = Auth.auth().currentUser else { throw CanonicalizationError.invalid("Sign in to delete your account.") }
+        try await ProfileCallable.call("deleteMyAccount", data: ["confirm": "DELETE"], user: user, timeout: 120)
+        GIDSignIn.sharedInstance.signOut()
+        try? Auth.auth().signOut()
     }
 
     func fetchSites() async throws -> [Site] {
