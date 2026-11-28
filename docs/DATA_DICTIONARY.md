@@ -1,5 +1,7 @@
 # Watershed Monitoring Platform — Data Dictionary
 
+> **Historical (noted 2026-11-28).** This August 2026 draft describes ArcGIS Workflow Manager review and a temperature-only measurement rule. Neither is current. Review happens in the QC Console (`web/`), and schema 0.2.0 makes every numeric measurement optional. For current fields and rules use [`../config/`](../config), [`SCIENTIFIC_SCHEMA_RECONCILIATION_2026-10-15.md`](SCIENTIFIC_SCHEMA_RECONCILIATION_2026-10-15.md) and [`SUPERVISOR_QUESTIONS.md`](SUPERVISOR_QUESTIONS.md). The documents it cites under `docs/SITE_CATALOG_ADMINISTRATION_PHASE.md` and `docs/PHASE_11_SUPERVISOR_DECISIONS.md` were removed on 2026-08-15 and survive only in Git history; review actions now live in `web/lib/reviewSubmission.mjs`.
+
 **Version:** 0.1.1  
 **Status:** Draft — Step 4 is still in progress  
 **Purpose:** Canonical data model for the current spreadsheet, future mobile collection, Firebase staging, automated validation, Workflow Manager review, ArcGIS publication, and dashboard views.

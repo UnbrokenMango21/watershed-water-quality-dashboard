@@ -1,5 +1,7 @@
 # PA Watershed Watch Architecture
 
+> **Note (2026-11-28).** The trust boundaries and revision model below are current. Two lines written in August 2026 are not: schema 0.2.0 makes every numeric measurement optional, including Water Temperature, and requires Weather Conditions, Water Color and Flow Condition (each allows Unknown); and the approved-only publisher is implemented in `publication/` and gated off, not a future phase. See [`SCIENTIFIC_SCHEMA_RECONCILIATION_2026-10-15.md`](SCIENTIFIC_SCHEMA_RECONCILIATION_2026-10-15.md) and [`PHASE12_ARCGIS_PUBLICATION.md`](PHASE12_ARCGIS_PUBLICATION.md).
+
 ## Authoritative product architecture
 
 ```mermaid
