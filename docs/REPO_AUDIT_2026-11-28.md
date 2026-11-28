@@ -1,6 +1,6 @@
 # Repository audit, 2026-11-28
 
-Scope: commit `6d353f0` (branch `website/flagship-2026-11-28`), read in a Linux container. Read-only except for the documentation changes on branch `docs/final-presentation-2026-11-28`. Nothing was pushed, deleted or deployed, and no GitHub or cloud setting was touched. No secret values are reproduced here.
+Scope: commit `6d353f0` (branch `website/flagship-2026-11-28`), read in a Linux container. Read-only except for the documentation changes on branch `docs/final-presentation-2026-11-28`. Nothing was deleted or deployed, and no GitHub or cloud setting was touched. No secret values are reproduced here.
 
 Method: read the agent instructions, README, project map, `docs/`, `project-control/` and the code layout; ran a relative-link check over all 98 tracked Markdown files; searched tracked files for secret-shaped strings, build outputs and large binaries; parsed the WebP chunks of the field photographs; and listed remote branches with `git branch -r`, `git log -1 --format=%ci` and containment checks against `origin/main` and `HEAD`.
 
@@ -62,7 +62,7 @@ Field photographs: none of the 47 WebP files contains an EXIF, XMP or ICC chunk,
 
 ## Remote branches
 
-34 remote branches. `origin/main` was last committed on 2026-10-20. The website branch `website/flagship-2026-11-28` is 23 commits ahead of `main` and is not on the remote. Recommendations only; nothing was deleted.
+34 remote branches. `origin/main` was last committed on 2026-10-20. The website branch `website/flagship-2026-11-28` is 23 commits ahead of `main` and was pushed to GitHub on 2026-11-28 for review. Recommendations only; nothing was deleted.
 
 **Merged into `main` and inactive.** Candidates for deletion after the owner confirms. Keep any that a workflow or document names, or tag it first.
 
