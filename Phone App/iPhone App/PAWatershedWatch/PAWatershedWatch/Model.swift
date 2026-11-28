@@ -1,3 +1,4 @@
+import AuthenticationServices
 import CoreLocation
 import Foundation
 @preconcurrency import FirebaseAuth
@@ -982,6 +983,56 @@ final class AppModel {
                 authError = Self.googleAuthMessage(error)
             }
             isAuthenticating = false
+        }
+    }
+
+    @ObservationIgnored private var appleNonce: String?
+
+    /// Called by the Sign in with Apple button before the system sheet opens.
+    func prepareAppleSignIn(_ request: ASAuthorizationAppleIDRequest) {
+        let nonce = AppleSignInNonce.make()
+        appleNonce = nonce
+        request.requestedScopes = [.fullName, .email]
+        request.nonce = AppleSignInNonce.sha256(nonce)
+    }
+
+    func completeAppleSignIn(_ result: Result<ASAuthorization, Error>) {
+        switch result {
+        case .failure(let error):
+            if let error = error as? ASAuthorizationError, error.code == .canceled { return }
+            Self.authLog.error("Apple sign-in failed: \((error as NSError).code, privacy: .public)")
+            authError = "We couldn't sign you in with Apple. Try again or contact your program administrator."
+        case .success(let authorization):
+            guard connection == .online, let remote else {
+                authError = "A network connection is required for Sign in with Apple."
+                return
+            }
+            guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+                  let tokenData = credential.identityToken,
+                  let idToken = String(data: tokenData, encoding: .utf8),
+                  let nonce = appleNonce else {
+                authError = "Sign in with Apple did not return a valid identity token."
+                return
+            }
+            appleNonce = nil
+            authError = nil
+            isAuthenticating = true
+            Task {
+                do {
+                    _ = try await remote.signInWithApple(idToken: idToken, rawNonce: nonce, fullName: credential.fullName)
+                } catch {
+                    let nsError = error as NSError
+                    Self.authLog.error("Apple Firebase sign-in failed: \(nsError.domain, privacy: .public) \(nsError.code, privacy: .public)")
+                    if let code = AuthErrorCode(rawValue: nsError.code), code == .accountExistsWithDifferentCredential || code == .credentialAlreadyInUse {
+                        authError = "This email already has a Watershed Watch account. Sign in the way you did before."
+                    } else if let code = AuthErrorCode(rawValue: nsError.code), code == .userDisabled {
+                        authError = "This account is disabled. Contact your watershed program administrator."
+                    } else {
+                        authError = "We couldn't sign you in with Apple. Try again or contact your program administrator."
+                    }
+                }
+                isAuthenticating = false
+            }
         }
     }
 

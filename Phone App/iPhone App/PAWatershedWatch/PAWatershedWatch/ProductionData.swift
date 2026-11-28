@@ -1030,6 +1030,21 @@ enum FirebaseEnvironment {
     }
 }
 
+/// Sign in with Apple nonce: the raw value goes to Firebase, its SHA-256 goes to Apple.
+enum AppleSignInNonce {
+    static func make(length: Int = 32) -> String {
+        let charset = Array("0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._")
+        var bytes = [UInt8](repeating: 0, count: length)
+        let status = SecRandomCopyBytes(kSecRandomDefault, length, &bytes)
+        precondition(status == errSecSuccess, "Unable to generate a sign-in nonce")
+        return String(bytes.map { charset[Int($0) % charset.count] })
+    }
+
+    static func sha256(_ value: String) -> String {
+        SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+}
+
 enum GoogleSignInFailure: LocalizedError {
     case missingClientID
     case missingIDToken
@@ -1045,6 +1060,7 @@ enum GoogleSignInFailure: LocalizedError {
 @MainActor protocol RemoteMobileRepository: AnyObject {
     func signIn(email: String, password: String) async throws -> User
     func signInWithGoogle(presenting viewController: UIViewController) async throws -> User
+    func signInWithApple(idToken: String, rawNonce: String, fullName: PersonNameComponents?) async throws -> User
     func createAccount(fullName: String, email: String, password: String) async throws -> User
     func sendPasswordReset(email: String) async throws
     func resendEmailVerification() async throws
@@ -1081,6 +1097,22 @@ enum GoogleSignInFailure: LocalizedError {
             accessToken: result.user.accessToken.tokenString
         )
         return try await Auth.auth().signIn(with: credential).user
+    }
+
+    /// Apple returns the person's name only on the first authorization, so it is saved to the
+    /// Firebase profile when the account has no name yet. Roles stay server-owned.
+    func signInWithApple(idToken: String, rawNonce: String, fullName: PersonNameComponents?) async throws -> User {
+        let credential = OAuthProvider.appleCredential(withIDToken: idToken, rawNonce: rawNonce, fullName: fullName)
+        let user = try await Auth.auth().signIn(with: credential).user
+        if (user.displayName ?? "").isEmpty, let fullName {
+            let name = PersonNameComponentsFormatter.localizedString(from: fullName, style: .default)
+            if !name.isEmpty {
+                let change = user.createProfileChangeRequest()
+                change.displayName = name
+                try? await change.commitChanges()
+            }
+        }
+        return user
     }
 
     func createAccount(fullName: String, email: String, password: String) async throws -> User {

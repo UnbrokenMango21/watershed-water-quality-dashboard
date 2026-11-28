@@ -1,3 +1,4 @@
+import AuthenticationServices
 import GoogleSignInSwift
 import SwiftUI
 
@@ -207,6 +208,15 @@ struct AuthenticationView: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .accessibilityLabel("Continue with Google")
+                    SignInWithAppleButton(.continue) { request in
+                        focused = nil
+                        model.prepareAppleSignIn(request)
+                    } onCompletion: { result in
+                        model.completeAppleSignIn(result)
+                    }
+                    .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .disabled(model.isAuthenticating)
                     Text("Use the same sign-in method each time to keep your observations together.")
                         .font(.footnote)
                         .foregroundStyle(FieldTheme.inkMuted)
