@@ -194,7 +194,7 @@ final class ModelTests: XCTestCase {
 
     func testSharedGoldenFixtureRemainsAvailableToBothNativeSuites() throws {
         let json = try Self.goldenFixture()
-        XCTAssertEqual(json["fixtureVersion"] as? String, "1.1.0")
+        XCTAssertEqual(json["fixtureVersion"] as? String, "1.2.0")
         XCTAssertEqual((json["testTypes"] as? [String])?.count, 7)
         XCTAssertEqual((json["serializationCases"] as? [[String: Any]])?.count, 3)
     }
