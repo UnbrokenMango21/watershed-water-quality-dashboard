@@ -46,6 +46,26 @@ internal object WatershedWatchRevealGeometry {
     const val SETTLED_MARK_MS = 1280
     const val SETTLED_LOCKUP_MS = 1760
 
+    /** Loading loop (ms within one period): pulses run down the tributaries, the point blinks. */
+    const val LOOP_PERIOD_MS = 2000
+    const val LOOP_START_AFTER_REVEAL_MS = 1280
+    const val PULSE_LENGTH = 0.24f
+    const val PULSE_INSET = 3.5f
+    class Pulse(val part: String, val delayMs: Int, val durationMs: Int)
+    val pulses = listOf(
+        Pulse("tributary-left", 0, 1100),
+        Pulse("tributary-right", 0, 1100),
+        Pulse("tributary-middle", 150, 950),
+    )
+    val FLOW_EASING = floatArrayOf(0.45f, 0f, 0.55f, 1f)
+    const val BLINK_DELAY_MS = 1000
+    const val BLINK_DURATION_MS = 720
+    const val BLINK_PEAK_AT = 0.35f
+    const val BLINK_PEAK_SCALE = 1.16f
+    const val HALO_SCALE = 1.9f
+    const val HALO_OPACITY = 0.32f
+    const val PULSE_COLOR = 0xFF6CC2D1
+
     /** Light: Hemlock, Goldenrod, Limestone. Dark: icon stroke, Goldenrod 300, Night. */
     const val LIGHT_STREAM = 0xFF0D5C4B
     const val LIGHT_POINT = 0xFFA76100

@@ -42,6 +42,20 @@ enum WatershedWatchRevealGeometry {
     static let settledMark = 1.28
     static let settledLockup = 1.76
 
+    /// Loading loop (seconds within one period): pulses run down the tributaries, the point blinks.
+    static let loopPeriod: Double = 2
+    static let loopStartAfterReveal: Double = 1.28
+    static let pulseLength: Double = 0.24
+    static let pulseInset: CGFloat = 3.5
+    static let pulses: [(part: String, delay: Double, duration: Double)] = [
+        ("tributary-left", 0, 1.1),
+        ("tributary-right", 0, 1.1),
+        ("tributary-middle", 0.15, 0.95),
+    ]
+    static let flowEasing: (Double, Double, Double, Double) = (0.45, 0, 0.55, 1)
+    static let blink = (delay: Double(1), duration: Double(0.72), peakAt: Double(0.35), peakScale: CGFloat(1.16), haloScale: CGFloat(1.9), haloOpacity: Double(0.32))
+    static let pulseColor = 0x6CC2D1
+
     /// Light: Hemlock, Goldenrod, Limestone. Dark: icon stroke, Goldenrod 300, Night.
     static let light = (stream: 0x0D5C4B, point: 0xA76100, word: 0x0D5C4B, canvas: 0xF6F3EC)
     static let dark = (stream: 0xF4EFE6, point: 0xE6A941, word: 0xF4EFE6, canvas: 0x0F1A17)

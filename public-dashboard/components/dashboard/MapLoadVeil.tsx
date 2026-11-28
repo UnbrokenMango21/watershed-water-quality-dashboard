@@ -100,7 +100,7 @@ export function MapLoadVeil({ mapPhase, records, onRetry }: { mapPhase: MapPhase
   return (
     <div className="map-veil" data-stage={stage} data-veil-state={failed ? "error" : slow ? "slow" : "loading"} data-play={play ? "true" : "false"} aria-hidden={stage === "exiting" ? true : undefined}>
       <div className="map-veil-inner" hidden={stage === "waiting"}>
-        <IdentityReveal layout="mark" play={play && !failed} className="map-veil-mark" />
+        <IdentityReveal layout="mark" play={play && !failed} loop={!failed && stage === "showing"} className="map-veil-mark" />
         <p className="map-veil-status" role="status" aria-live="polite">{status}</p>
         {failed ? (
           <>

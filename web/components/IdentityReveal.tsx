@@ -9,9 +9,10 @@ const PLAYED_KEY = 'ww-reveal-played';
  * The Watershed Watch mark drawn by the shared reveal (app/reveal.css, generated from
  * brand/motion/source/motion-spec.json). It appears only after the shared 200 ms grace period, plays
  * once per browser session and is shown settled with reduced motion. It never delays the page: the
- * caller removes it as soon as the real work it accompanies has finished.
+ * caller removes it as soon as the real work it accompanies has finished. With `loop` on (the default,
+ * since the mark only ever accompanies pending work) the loading loop follows the reveal.
  */
-export function IdentityReveal({ layout = 'mark', className }: { layout?: RevealLayout; className?: string }) {
+export function IdentityReveal({ layout = 'mark', loop = true, className }: { layout?: RevealLayout; loop?: boolean; className?: string }) {
   const id = `wwr${useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
   const markup = useMemo(() => REVEAL_SVG[layout].replaceAll('__ID__', id), [layout, id]);
   const [visible, setVisible] = useState(false);
@@ -36,6 +37,7 @@ export function IdentityReveal({ layout = 'mark', className }: { layout?: Reveal
     <span
       className={['wwr', className].filter(Boolean).join(' ')}
       data-play={play ? 'true' : undefined}
+      data-loop={loop ? 'true' : undefined}
       aria-hidden="true"
       dangerouslySetInnerHTML={{ __html: markup }}
     />

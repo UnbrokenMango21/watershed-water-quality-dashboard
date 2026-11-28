@@ -11,6 +11,7 @@ the moment that work finishes, and it never delays a usable control.
 | Plays | once per session (web), once per cold launch (apps) |
 | Mark settles | 1280 ms; lockup settles 1760 ms |
 | Exit | 280 ms opacity fade, content interactive underneath |
+| Loading loop | after the reveal while work is pending: light runs down the three tributaries together (1.1 s), the monitoring point blinks as it arrives; 2 s period |
 | Reduced motion | settled mark, no animation |
 | Slow message (web) | after 6 s |
 | Hard limit (web) | 15 s, then the page continues with a retry |
@@ -28,44 +29,24 @@ the reviewer session, and follows the reviewer's light or dark preference. Revie
 unchanged. The console's header still reads "PA Watershed Watch"; renaming the internal tool is a
 separate decision.
 
-## iOS (drop-in source, not wired in)
+## iOS (implemented)
 
-`native/ios/WatershedWatchRevealGeometry.swift` (generated) and `native/ios/WatershedWatchReveal.swift`.
-Add both to the app target. The view draws with `Canvas`, uses the same cubic-bezier solver as
-browsers, stops redrawing once settled and honours Reduce Motion. `WatershedWatchReveal(.mark, frozenAt:)`
-renders one frame for previews and snapshot tests. Checked with `swiftc -typecheck` against the iOS 17
-simulator SDK and rendered on macOS at 0.24 s, 1.04 s and settled; the frames match the web stills
-(`native/ios/swiftui-frames.png`).
+`scripts/brand-motion/build.mjs` copies `native/ios/WatershedWatchReveal.swift` and the generated
+`WatershedWatchRevealGeometry.swift` into the app target. The system launch screen is the
+`LaunchBackground` colour (Limestone, Night in dark mode; `UILaunchScreen` in Info.plist).
+`LaunchPlaceholder` in `PAWatershedWatchApp.swift` continues it while the session is restored: empty
+for 200 ms, then `WatershedWatchReveal(.mark, play: true, loop: true)` with "Restoring your session",
+until `RootView` swaps it out. Reduce Motion shows the settled mark. `frozenAt:loopAt:` renders single
+frames for previews and snapshot tests.
 
-The launch screen is static and is shown by the system before any app code runs. The app currently
-uses the generated launch screen (`INFOPLIST_KEY_UILaunchScreen_Generation`). To hand off cleanly:
+## Android (implemented)
 
-1. Give the launch screen a background colour asset of Limestone `#F6F3EC` with a Night `#0F1A17` dark
-   appearance, optionally with the static mark (`brand/logo/watershed-watch-mark.svg`) centred.
-2. In the first SwiftUI view, start the real work (restoring the signed-in session and local drafts).
-   If it has not finished after 200 ms, show `WatershedWatchReveal(.mark)` on the same background, at the
-   launch mark's size and position, so the transition is continuous.
-3. When the work finishes, fade to the app over 0.28 s whether or not the reveal has settled.
-4. Do not replay on returning from the background.
-
-## Android (drop-in source, not wired in)
-
-`native/android/WatershedWatchRevealGeometry.kt` (generated) and `native/android/WatershedWatchReveal.kt`,
-package `org.watershed.pawatershedwatch.brand`. Compiled inside the app module with
-`./gradlew :app:compileDebugKotlin` (temporarily copied in, then removed). It honours the system
-animator duration scale, and `frozenAtMs` renders one frame for previews and screenshot tests.
-
-Android 12 and later always show a system splash with the app icon; the app has no splash
-configuration yet. To keep it consistent:
-
-1. Add `androidx.core:core-splashscreen` and a splash theme with `windowSplashScreenBackground`
-   Limestone (Night in `values-night`) and `windowSplashScreenAnimatedIcon` set to a static vector of the
-   mark. An icon without a background must fit inside a 192 dp circle in a 288 dp canvas; the mark at
-   about 128 dp tall fits with margin.
-2. Use `setKeepOnScreenCondition` only for genuine readiness (session restore), and release it after
-   at most 1.5 s regardless.
-3. If work is still pending after the first frame, show `WatershedWatchReveal(layout = RevealLayout.Mark)`
-   centred on the same background, then fade to content as soon as the work finishes.
+The build script copies `native/android/*.kt` into `app/src/main/java/org/watershed/pawatershedwatch/brand`.
+`Theme.PAWatershedWatch.Starting` (core-splashscreen) shows the static mark (`drawable/splash_mark.xml`,
+original geometry, light and dark colours) on Limestone or Night and hands straight over to the app.
+`LaunchLoading` in `App.kt` replaces the old spinner during session restore and sign-in: empty for
+200 ms, then `WatershedWatchReveal(play = true, loop = true)` with a label. Animations off in system
+settings shows the settled mark.
 
 ## Portrait composition
 

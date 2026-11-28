@@ -17,8 +17,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.delay
+import org.watershed.pawatershedwatch.brand.WatershedWatchReveal
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,7 +85,7 @@ fun PAWatershedApp(model: AppViewModel) {
         return
     }
     if (model.authLoading || (model.authWorking && (!model.isSignedIn || model.creatingAccount))) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        LaunchLoading(if (model.authLoading) "Restoring your session" else "Signing in")
         return
     }
     if (!model.isSignedIn) {
@@ -229,5 +241,31 @@ fun PAWatershedApp(model: AppViewModel) {
             },
             dismissButton = { TextButton(onClick = { replaceDraft = false }) { Text("Keep Draft") } },
         )
+    }
+}
+
+/**
+ * Shown while the session is restored or a sign-in finishes. It continues the system splash (same
+ * background) and stays empty for the first 200 ms, so fast work never flashes a loader. Then the mark
+ * draws in and the loading loop runs until the caller swaps this out. With animations off in system
+ * settings the settled mark is shown.
+ */
+@Composable
+private fun LaunchLoading(label: String) {
+    var showMark by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(200)
+        showMark = true
+    }
+    Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).semantics(mergeDescendants = true) { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedVisibility(visible = showMark, enter = fadeIn(tween(200))) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                WatershedWatchReveal(modifier = Modifier.width(72.dp), play = true, loop = true)
+                Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }

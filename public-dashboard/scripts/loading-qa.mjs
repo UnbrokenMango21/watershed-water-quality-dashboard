@@ -78,9 +78,10 @@ const newContext = (options = {}) => browser.newContext({ viewport: { width: 144
   await page.goto(`${baseUrl}/dashboard`, { waitUntil: "domcontentloaded" });
   const states = await trace(page, 30000);
   await page.screenshot({ path: path.join(outDir, "normal-settled.png") });
-  const played = states.some((s) => s.stage === "showing" && s.play === "true");
+  // The site header may already have played the reveal this session; the veil then runs the loading loop.
+  const played = states.some((s) => s.stage === "showing" && (s.play === "true" || s.animations > 0));
   const end = states.at(-1);
-  check("first visit plays the reveal", played, states.map((s) => `${s.t}ms ${s.phase}/${s.stage}`).join(", "));
+  check("first visit animates the mark (reveal or loading loop)", played, states.map((s) => `${s.t}ms ${s.phase}/${s.stage}`).join(", "));
   check("veil lifts only after the map is ready", end?.stage === "gone" && end.phase === "ready" && !states.some((s) => s.stage === "exiting" && s.phase !== "ready"));
 
   // Repeat visit in the same session: the mark is shown settled, never replayed.

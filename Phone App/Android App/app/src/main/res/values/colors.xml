@@ -1,3 +1,7 @@
 <resources>
     <color name="limestone">#F3F1E9</color>
+    <!-- Launch background: Limestone canvas (Night in values-night), matching the in-app loading screen. -->
+    <color name="launch_background">#F6F3EC</color>
+    <color name="splash_stream">#0D5C4B</color>
+    <color name="splash_point">#A76100</color>
 </resources>
