@@ -55,7 +55,7 @@ class LocalDataInstrumentedTest {
         assertEquals(original.revisionId, submitted.currentRevisionId)
         assertEquals(CanonicalIds.measurement(original.revisionId, "DO_MG_L").value, db.dao().measurements("owner-a", original.revisionId.value).first { it.parameterCode == "DO_MG_L" }.measurementId)
         assertEquals(original.revisionId.value, db.dao().queue("owner-a", original.submissionId.value)?.revisionId)
-        assertEquals("0.2.0", db.dao().revision("owner-a", original.revisionId.value)?.schemaVersion)
+        assertEquals(FirestoreObservationMapper.SCHEMA_VERSION, db.dao().revision("owner-a", original.revisionId.value)?.schemaVersion)
         assertEquals(0, repository.loadRecords("owner-b").size)
 
         repository.updateRemoteState("owner-a", original.submissionId, WorkflowState.NeedsCorrection, SyncState.Synced, "Verify dissolved oxygen transcription")
@@ -71,7 +71,7 @@ class LocalDataInstrumentedTest {
         assertEquals(original.eventId, corrected.eventId)
         assertEquals(2, corrected.revision)
         assertEquals(listOf(1, 2), db.dao().revisions("owner-a", original.submissionId.value).map(RevisionEntity::revisionNo))
-        assertEquals("corrections use the current contract", "0.2.0", db.dao().revision("owner-a", revision2.revisionId.value)?.schemaVersion)
+        assertEquals("corrections use the current contract", FirestoreObservationMapper.SCHEMA_VERSION, db.dao().revision("owner-a", revision2.revisionId.value)?.schemaVersion)
         assertEquals(9.0, db.dao().measurements("owner-a", original.revisionId.value).first { it.parameterCode == "DO_MG_L" }.rawValue.toDouble(), 0.0)
         assertEquals(9.1, db.dao().measurements("owner-a", revision2.revisionId.value).first { it.parameterCode == "DO_MG_L" }.rawValue.toDouble(), 0.0)
     }
