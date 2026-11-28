@@ -99,6 +99,14 @@ export interface RevisionDoc {
   weather_condition: Nullable<string>;
   water_color: Nullable<string>;
   flow_condition: Nullable<string>;
+  /** Schema 0.3.0 visual inspection (water_color is null from 0.3.0). Private; never published. */
+  water_clarity?: Nullable<string>;
+  precipitation?: Nullable<string>;
+  riparian_buffer?: Nullable<string>;
+  air_temp_entered_value?: Nullable<number>;
+  air_temp_entered_unit?: Nullable<'C' | 'F'>;
+  air_temp_c?: Nullable<number>;
+  collector_organization?: Nullable<string>;
   collection_stage: Nullable<'DRAFT' | 'FIELD_COLLECTED' | 'LAB_PENDING' | 'LAB_COMPLETED' | 'READY_FOR_REVIEW'>;
   data_collected_by: Nullable<string>;
   test_type: Nullable<string>;

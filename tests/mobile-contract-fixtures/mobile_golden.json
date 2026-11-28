@@ -1,6 +1,6 @@
 {
-  "fixtureVersion": "1.1.0",
-  "schemaVersion": "0.2.0",
+  "fixtureVersion": "1.2.0",
+  "schemaVersion": "0.3.0",
   "idAlgorithm": "measurement_id = UUID-shaped first 128 bits of SHA-256(revision_id + '|' + parameter_code), with RFC 4122 version/variant bits",
   "testTypes": [
     "In-situ / Field Instrument",
@@ -13,7 +13,7 @@
   ],
   "serializationCases": [
     {
-      "name": "new_in_situ_fahrenheit_negative_orp_with_photo",
+      "name": "new_in_situ_fahrenheit_visual_inspection_with_photo",
       "input": {
         "submissionId": "11111111-1111-4111-8111-111111111111",
         "eventId": "22222222-2222-4222-8222-222222222222",
@@ -35,6 +35,18 @@
         "temperature": {
           "enteredValue": 68,
           "enteredUnit": "F"
+        },
+        "visualInspection": {
+          "weatherCondition": "Partly Cloudy",
+          "waterClarity": "Slightly turbid",
+          "flowCondition": "Normal",
+          "precipitation": "Light",
+          "riparianBuffer": "Good (51-75%)",
+          "airTemperature": {
+            "enteredValue": 59,
+            "enteredUnit": "F"
+          },
+          "collectorOrganization": "Example Watershed Association"
         },
         "fieldNotes": "Clear flow after overnight rain.",
         "measurements": [
@@ -63,12 +75,12 @@
             "canonicalUnit": "uS/cm"
           },
           {
-            "parameterCode": "ORP_MV",
-            "displayName": "ORP",
-            "enteredValue": -0.1224,
-            "enteredUnit": "V",
-            "canonicalValue": -122.4,
-            "canonicalUnit": "mV"
+            "parameterCode": "TDS_MG_L",
+            "displayName": "Total Dissolved Solids",
+            "enteredValue": 0.21,
+            "enteredUnit": "g/L",
+            "canonicalValue": 210,
+            "canonicalUnit": "mg/L"
           }
         ],
         "attachments": [
@@ -95,7 +107,7 @@
           "created_at": "2026-08-08T20:25:00Z",
           "updated_at": "2026-08-08T20:45:00Z",
           "submitted_at": "2026-08-08T20:45:00Z",
-          "schema_version": "0.2.0",
+          "schema_version": "0.3.0",
           "mobile_app_version": "1.0.0"
         },
         "revision": {
@@ -119,7 +131,7 @@
           },
           "gps_accuracy_m": 4.2,
           "site_distance_m": null,
-          "weather_condition": "Unknown",
+          "weather_condition": "Partly Cloudy",
           "data_collected_by": "Maya Chen",
           "test_type": "In-situ / Field Instrument",
           "test_type_other": null,
@@ -131,11 +143,18 @@
           "temp_c": 20,
           "temp_f": 68,
           "field_notes_original": "Clear flow after overnight rain.",
-          "schema_version": "0.2.0",
+          "schema_version": "0.3.0",
           "mobile_app_version": "1.0.0",
-          "water_color": "Unknown",
-          "flow_condition": "Unknown",
-          "collection_stage": "READY_FOR_REVIEW"
+          "water_color": null,
+          "flow_condition": "Normal",
+          "collection_stage": "READY_FOR_REVIEW",
+          "water_clarity": "Slightly turbid",
+          "precipitation": "Light",
+          "riparian_buffer": "Good (51-75%)",
+          "air_temp_entered_value": 59,
+          "air_temp_entered_unit": "F",
+          "air_temp_c": 15,
+          "collector_organization": "Example Watershed Association"
         },
         "measurements": [
           {
@@ -190,13 +209,13 @@
             "field_exception_reason": null
           },
           {
-            "measurement_id": "ef444e2f-c39e-50d4-86ad-70baffda1508",
-            "parameter_code": "ORP_MV",
-            "display_name": "ORP",
-            "value": -122.4,
-            "unit_code": "mV",
-            "entered_value": -0.1224,
-            "entered_unit_code": "v",
+            "measurement_id": "42ce13a0-3327-54b3-af8b-634c4cc1dde9",
+            "parameter_code": "TDS_MG_L",
+            "display_name": "Total Dissolved Solids",
+            "value": 210,
+            "unit_code": "mg/L",
+            "entered_value": 0.21,
+            "entered_unit_code": "g-l",
             "method_name": "Calibrated multiparameter field meter",
             "instrument_name": "YSI ProDSS \u00b7 Unit 4412",
             "qualifier": null,

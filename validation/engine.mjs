@@ -13,6 +13,8 @@ export function loadDefaultConfigs(baseDir = repoRoot) {
 }
 
 const isFiniteNumber = (v) => typeof v === 'number' && Number.isFinite(v);
+// Contracts with optional numeric values, visual observations and analysis provenance (0.2.0 onward).
+const isModernSchema = (version, rules) => (rules?.modernSchemas || ['0.2.0', '0.3.0']).includes(version);
 const nonBlank = (v) => typeof v === 'string' && v.trim().length > 0;
 const clamp = (v, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
 const mean = (arr) => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
@@ -162,13 +164,14 @@ function validateCompleteness(revision, measurements, rules, flags) {
     }
   }
 
-  // Submitted legacy revisions remain readable; the new protocol applies to new v0.2 records.
-  if (revision?.schema_version === '0.2.0') {
-    for (const [field, choices] of Object.entries(rules.visualObservations || {})) {
+  // Submitted legacy revisions remain readable; each newer protocol applies its own vocabulary.
+  if (isModernSchema(revision?.schema_version, rules)) {
+    for (const [field, choices] of Object.entries(rules.visualObservationsBySchema?.[revision.schema_version] || {})) {
       if (!choices.includes(revision[field])) flags.push(createFlag(`VISUAL_INVALID_${field}`, 'ERROR', 'COMPLETENESS', `Choose ${field.replaceAll('_', ' ')}; Unknown is allowed.`, null, { affectsQualityComponent: 'completeness' }));
     }
     if (revision.collection_stage === 'LAB_PENDING') flags.push(createFlag('LAB_PENDING', 'ERROR', 'COMPLETENESS', 'Complete laboratory work before final review submission.'));
   }
+  validateOptionalObservations(revision, rules, flags);
   const temperature = ['temp_entered_value', 'temp_entered_unit', 'temp_c', 'temp_f'].map((key) => revision?.[key]);
   if (temperature.some((value) => value != null) && !(temperature.slice(0, 1).concat(temperature.slice(2)).every(isFiniteNumber) && ['C', 'F'].includes(temperature[1]))) {
     flags.push(createFlag('TEMP_GROUP_INVALID', 'ERROR', 'COMPLETENESS', 'Temperature must be absent or include a finite entered value, unit, Celsius and Fahrenheit values.', 'WATER_TEMP_C'));
@@ -252,7 +255,7 @@ function validateCompleteness(revision, measurements, rules, flags) {
       flags.push(createFlag('MEAS_METHOD_MISSING', 'ERROR', 'COMPLETENESS', 'Method is required for each collected measurement.', m.parameter_code || null, { affectsQualityComponent: 'method' }));
     }
     // Instrument is optional from schema 0.2.0; legacy records keep their original requirement.
-    const legacy = revision?.schema_version !== '0.2.0';
+    const legacy = !isModernSchema(revision?.schema_version, rules);
     if (legacy ? !nonBlank(m.instrument_name) : (m.instrument_name != null && typeof m.instrument_name !== 'string')) {
       flags.push(createFlag('MEAS_INSTRUMENT_MISSING', 'ERROR', 'COMPLETENESS', legacy ? 'Instrument or laboratory source is required for each collected measurement.' : 'Instrument provenance must be text when supplied.', m.parameter_code || null, { affectsQualityComponent: 'method' }));
     }
@@ -710,7 +713,7 @@ function overallQuality(components, quality, historicalEffectiveWeight, hasError
 // 0.2.0 measurements record where and when each value was analyzed. Laboratory parameters may be
 // analyzed in the field only as a documented exception; reviewers see that exception, it is not penalized.
 function validateAnalysisProvenance(revision, measurements, rules, flags) {
-  if (revision?.schema_version !== '0.2.0') return;
+  if (!isModernSchema(revision?.schema_version, rules)) return;
   const cfg = rules.analysisProvenance || {};
   const labParameters = new Set(cfg.labDependentParameters || []);
   const collected = parseDate(revision.collected_at);
@@ -743,6 +746,48 @@ function validateAnalysisProvenance(revision, measurements, rules, flags) {
   }
 }
 
+// 0.3.0 optional observations: riparian buffer, air temperature and organization. Missing values stay
+// null and never lower quality; a supplied value must match its contract.
+function validateOptionalObservations(revision, rules, flags) {
+  if (revision?.schema_version !== '0.3.0') return;
+  const optional = rules.optionalObservationsBySchema?.['0.3.0'] || {};
+  if (revision.riparian_buffer != null && !(optional.riparian_buffer || []).includes(revision.riparian_buffer)) {
+    flags.push(createFlag('RIPARIAN_BUFFER_INVALID', 'ERROR', 'COMPLETENESS', 'Riparian buffer must be one of the listed cover classes, or left blank.', null, { affectsQualityComponent: 'completeness' }));
+  }
+  const org = revision.collector_organization;
+  if (org != null && !(nonBlank(org) && org.length <= (optional.collectorOrganizationMaxLength ?? 200))) {
+    flags.push(createFlag('COLLECTOR_ORGANIZATION_INVALID', 'ERROR', 'COMPLETENESS', 'Organization must be text of at most 200 characters, or left blank.'));
+  }
+  const air = rules.airTemperature || {};
+  const entered = revision.air_temp_entered_value;
+  const unit = revision.air_temp_entered_unit;
+  const c = revision.air_temp_c;
+  if (entered == null && unit == null && c == null) return;
+  if (!isFiniteNumber(entered) || !isFiniteNumber(c) || !['C', 'F'].includes(unit)) {
+    flags.push(createFlag('AIR_TEMP_GROUP_INVALID', 'ERROR', 'COMPLETENESS', 'Air temperature must be absent or include a finite entered value, unit and Celsius value.'));
+    return;
+  }
+  const expected = unit === 'F' ? (entered - 32) * 5 / 9 : entered;
+  if (Math.abs(expected - c) > (air.conversionToleranceC ?? 0.2)) {
+    flags.push(createFlag('AIR_TEMP_CONVERSION_MISMATCH', 'ERROR', 'DATA_CONSISTENCY', 'Air temperature Celsius value does not match the entered value and unit.'));
+  }
+  const [lo, hi] = air.hardRangeC || [-45, 50];
+  if (c < lo || c > hi) {
+    flags.push(createFlag('AIR_TEMP_OUT_OF_RANGE', 'ERROR', 'VALUE_VALIDITY', `Air temperature must be between ${lo} and ${hi} degC.`));
+  }
+}
+
+// A parameter retired by a newer contract may still appear on a revision that carries an earlier
+// reading forward (the rules decide whether it may be written). Reviewers see why it is there.
+function validateRetiredParameters(revision, measurements, rules, flags) {
+  for (const m of measurements || []) {
+    const retired = rules.retiredParameters?.[m.parameter_code];
+    if (retired && revision?.schema_version === retired.fromSchema) {
+      flags.push(createFlag('PARAMETER_RETIRED_CARRIED_FORWARD', 'INFO', 'COMPLETENESS', retired.message, m.parameter_code));
+    }
+  }
+}
+
 export function validateObservation(input, configs = loadDefaultConfigs()) {
   const { rules, quality } = configs;
   const revision = input?.revision || {};
@@ -754,6 +799,7 @@ export function validateObservation(input, configs = loadDefaultConfigs()) {
   validateTemperature(revision, rules, flags);
   validateMeasurements(measurements, rules, flags);
   validateAnalysisProvenance(revision, measurements, rules, flags);
+  validateRetiredParameters(revision, measurements, rules, flags);
   validateCrossParameter(revision, measurements, rules, flags);
   const location = scoreLocation(revision, input?.site || null, rules, flags);
   const temporal = validateTemporal(revision, rules, now, flags);

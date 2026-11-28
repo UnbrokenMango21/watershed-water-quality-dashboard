@@ -130,7 +130,7 @@
             "location": "GeoPoint",
             "gps_accuracy_m": "number",
             "site_distance_m": "number|null",
-            "weather_condition": "controlled string (required for schema 0.2.0)",
+            "weather_condition": "controlled string (required for schema 0.2.0 and 0.3.0; vocabulary per schema in config/collection_protocol.json visualObservationsBySchema)",
             "data_collected_by": "string",
             "test_type": "string",
             "test_type_other": "string|null",
@@ -145,8 +145,15 @@
             "schema_version": "string",
             "mobile_app_version": "string",
             "validation": "server-owned map|null",
-            "water_color": "controlled string (required for schema 0.2.0)",
-            "flow_condition": "controlled string (required for schema 0.2.0)",
+            "water_color": "controlled string (required for schema 0.2.0); null from schema 0.3.0",
+            "flow_condition": "controlled string (required for schema 0.2.0 and 0.3.0; vocabulary per schema)",
+            "water_clarity": "controlled string (required for schema 0.3.0); absent/null on earlier schemas",
+            "precipitation": "None | Light | Heavy | Unknown (required for schema 0.3.0); absent/null on earlier schemas",
+            "riparian_buffer": "Excellent (>75% cover) | Good (51-75%) | Fair (25-50%) | Poor (<25%) | null (optional, schema 0.3.0)",
+            "air_temp_entered_value": "number|null (optional, schema 0.3.0; group with air_temp_entered_unit and air_temp_c)",
+            "air_temp_entered_unit": "C | F | null",
+            "air_temp_c": "number|null (-45 to 50 degC)",
+            "collector_organization": "string of 1-200 characters | null (optional, schema 0.3.0; private, never published)",
             "collection_stage": "DRAFT | FIELD_COLLECTED | LAB_PENDING | LAB_COMPLETED | READY_FOR_REVIEW"
           },
           "serverOwnedFields": [
@@ -278,6 +285,6 @@
     "collectorCanWritePublicationFields": false,
     "collectorCanWriteRevisionValidationMap": false
   },
-  "scientificContractVersion": "0.2.0",
-  "compatibility": "Existing submitted revisions remain immutable and readable. New revisions use visual observations and optional numerical measurements. Temperature fields are all null/absent or a complete finite group. Laboratory pending drafts cannot be submitted."
+  "scientificContractVersion": "0.3.0",
+  "compatibility": "Existing submitted revisions remain immutable and readable. New revisions use visual observations and optional numerical measurements. Temperature fields are all null/absent or a complete finite group. Laboratory pending drafts cannot be submitted. Schema 0.3.0 (supervisor email 2026-10-20) replaces the visual inspection vocabularies, adds Water Clarity and Precipitation as required observations and optional riparian buffer, air temperature and organization, and retires ORP for new observations; 0.1.0 and 0.2.0 records keep their own contracts and may move forward only through a correction or a still-mutable draft."
 }

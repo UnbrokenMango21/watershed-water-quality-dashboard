@@ -323,3 +323,54 @@ test('instrument stays required on legacy measurements and optional on v0.2 meas
   const result = validateObservation({ revision: v2, measurements: [measurement('PH', 7.2, 'pH', { ...field, instrument_name: null })], site, now: NOW });
   assert.equal(result.flags.some((flag) => flag.rule_code === 'MEAS_INSTRUMENT_MISSING'), false);
 });
+
+const v3Record = (overrides = {}) => revision({
+  schema_version: '0.3.0', weather_condition: 'Sunny/Clear', water_color: null, water_clarity: 'Slightly turbid', flow_condition: 'Normal',
+  precipitation: 'None', riparian_buffer: null, air_temp_entered_value: null, air_temp_entered_unit: null, air_temp_c: null,
+  collector_organization: null, collection_stage: 'READY_FOR_REVIEW', temp_entered_value: null, temp_entered_unit: null, temp_c: null, temp_f: null,
+  instrument_name: null, ...overrides,
+});
+const codesFor = (record, measurements = []) => validateObservation({ revision: record, measurements, site, now: NOW }).flags.map((flag) => flag.rule_code);
+
+test('v0.3 visual inspection: supervisor vocabularies required, Unknown allowed, older choices not translated', () => {
+  assert.equal(validateObservation({ revision: v3Record(), measurements: [], site, now: NOW }).blocking, false);
+  const unknown = v3Record({ weather_condition: 'Unknown', water_clarity: 'Unknown', flow_condition: 'Unknown', precipitation: 'Unknown' });
+  assert.equal(validateObservation({ revision: unknown, measurements: [], site, now: NOW }).blocking, false);
+  for (const field of ['weather_condition', 'water_clarity', 'flow_condition', 'precipitation']) {
+    assert.ok(codesFor({ ...unknown, [field]: '' }).includes(`VISUAL_INVALID_${field}`), field);
+  }
+  // 0.2.0 labels are not silently accepted as 0.3.0 values, and Water Color is no longer required.
+  assert.ok(codesFor(v3Record({ weather_condition: 'Clear' })).includes('VISUAL_INVALID_weather_condition'));
+  assert.ok(codesFor(v3Record({ flow_condition: 'Moderate' })).includes('VISUAL_INVALID_flow_condition'));
+  assert.equal(codesFor(v3Record()).includes('VISUAL_INVALID_water_color'), false);
+  // A 0.2.0 record keeps its own vocabulary and is not asked for 0.3.0 fields.
+  const v2 = revision({ schema_version: '0.2.0', weather_condition: 'Clear', water_color: 'Clear', flow_condition: 'Moderate', collection_stage: 'READY_FOR_REVIEW' });
+  assert.deepEqual(codesFor(v2).filter((code) => code.startsWith('VISUAL_')), []);
+});
+
+test('v0.3 optional riparian buffer, air temperature and organization: blank is fine, supplied values must be valid', () => {
+  const full = v3Record({ riparian_buffer: 'Good (51-75%)', air_temp_entered_value: 59, air_temp_entered_unit: 'F', air_temp_c: 15, collector_organization: 'Example University' });
+  const clean = validateObservation({ revision: full, measurements: [], site, now: NOW });
+  assert.equal(clean.blocking, false, JSON.stringify(clean.flags));
+  assert.equal(clean.scores.completeness_score, validateObservation({ revision: v3Record(), measurements: [], site, now: NOW }).scores.completeness_score, 'optional fields never change completeness');
+  assert.ok(codesFor({ ...full, riparian_buffer: 'Mostly trees' }).includes('RIPARIAN_BUFFER_INVALID'));
+  assert.ok(codesFor({ ...full, collector_organization: 'x'.repeat(201) }).includes('COLLECTOR_ORGANIZATION_INVALID'));
+  assert.ok(codesFor({ ...full, air_temp_c: null }).includes('AIR_TEMP_GROUP_INVALID'));
+  assert.ok(codesFor({ ...full, air_temp_c: 20 }).includes('AIR_TEMP_CONVERSION_MISMATCH'));
+  assert.ok(codesFor({ ...full, air_temp_entered_value: 60, air_temp_entered_unit: 'C', air_temp_c: 60 }).includes('AIR_TEMP_OUT_OF_RANGE'));
+  assert.equal(codesFor({ ...full, air_temp_entered_value: -10, air_temp_entered_unit: 'C', air_temp_c: -10 }).some((code) => code.startsWith('AIR_TEMP_')), false);
+});
+
+test('v0.3 keeps optional numbers and provenance from 0.2.0, and explains a carried-forward ORP value', () => {
+  const field = { analysis_stage: 'FIELD', analyzed_at: '2026-08-08T16:30:00-04:00', field_exception_reason: null };
+  const ph = measurement('PH', 7.2, 'pH', { ...field, instrument_name: null });
+  assert.equal(codesFor(v3Record(), [ph]).includes('MEAS_INSTRUMENT_MISSING'), false);
+  const lab = measurement('NITRATE_MG_L', 1.2, 'mg/L as N', { entered_value: 1.2, entered_unit_code: 'mg-n-l' });
+  assert.ok(codesFor(v3Record(), [lab]).includes('ANALYSIS_PROVENANCE_MISSING'));
+  const orp = measurement('ORP_MV', -120, 'mV', { ...field, entered_value: -120, entered_unit_code: 'mv' });
+  const carried = validateObservation({ revision: v3Record(), measurements: [orp], site, now: NOW });
+  assert.equal(carried.blocking, false);
+  assert.equal(carried.flags.find((flag) => flag.rule_code === 'PARAMETER_RETIRED_CARRIED_FORWARD')?.severity, 'INFO');
+  const v2 = revision({ schema_version: '0.2.0', weather_condition: 'Clear', water_color: 'Clear', flow_condition: 'Low', collection_stage: 'READY_FOR_REVIEW' });
+  assert.equal(codesFor(v2, [orp]).includes('PARAMETER_RETIRED_CARRIED_FORWARD'), false, 'ORP on a 0.2.0 record is ordinary');
+});

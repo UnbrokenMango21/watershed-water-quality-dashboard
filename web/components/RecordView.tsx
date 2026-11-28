@@ -618,8 +618,26 @@ export default function RecordView({ detail, user }: { detail: SubmissionDetail;
             <KV label="Collected by">{formatText(currentRevision?.data_collected_by, NOT_RECORDED)}</KV>
             <KV label="Collected at">{formatEastern(currentRevision?.collected_at, NOT_RECORDED)}</KV>
             <KV label="Weather">{formatText(currentRevision?.weather_condition, NOT_RECORDED)}</KV>
-            <KV label="Water color">{formatText(currentRevision?.water_color, NOT_RECORDED)}</KV>
+            {currentRevision?.schema_version === '0.3.0' ? (
+              <>
+                <KV label="Water clarity">{formatText(currentRevision?.water_clarity, NOT_RECORDED)}</KV>
+                <KV label="Precipitation">{formatText(currentRevision?.precipitation, NOT_RECORDED)}</KV>
+              </>
+            ) : (
+              <KV label="Water color">{formatText(currentRevision?.water_color, NOT_RECORDED)}</KV>
+            )}
             <KV label="Flow condition">{formatText(currentRevision?.flow_condition, NOT_RECORDED)}</KV>
+            {currentRevision?.schema_version === '0.3.0' ? (
+              <>
+                <KV label="Riparian buffer">{formatText(currentRevision?.riparian_buffer, NOT_RECORDED)}</KV>
+                <KV label="Air temperature">
+                  {typeof currentRevision?.air_temp_entered_value === 'number' && currentRevision?.air_temp_entered_unit
+                    ? `${formatNumber(currentRevision.air_temp_entered_value)} °${currentRevision.air_temp_entered_unit}${currentRevision.air_temp_entered_unit === 'F' && typeof currentRevision.air_temp_c === 'number' ? ` (${formatNumber(currentRevision.air_temp_c, 1)} °C)` : ''}`
+                    : NOT_RECORDED}
+                </KV>
+                <KV label="Organization">{formatText(currentRevision?.collector_organization, NOT_RECORDED)}</KV>
+              </>
+            ) : null}
             <KV label="Collection stage">{currentRevision?.collection_stage ? humanizeCode(currentRevision.collection_stage) : NOT_RECORDED}</KV>
             <KV label="Time recorded">
               {currentRevision?.time_known === false || currentRevision?.time_imputed ? (

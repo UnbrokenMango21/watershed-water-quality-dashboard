@@ -65,6 +65,28 @@ function activeProfile(profile, account, reviewer = false) {
 }
 function fingerprint(payload) { return createHash('sha256').update(JSON.stringify(payload)).digest('hex'); }
 
+// A new-site proposal inside an existing active site's tolerance is the same monitoring station
+// (supervisor request 2026-10-20: reuse the existing station, never duplicate it). The default matches
+// config/validation_rules.json gps.defaultSiteToleranceM.
+export const DEFAULT_SITE_TOLERANCE_M = 30;
+export function distanceMeters(a, b) {
+  const rad = (value) => value * Math.PI / 180;
+  const dLat = rad(b.latitude - a.latitude);
+  const dLon = rad(b.longitude - a.longitude);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6_371_008.8 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+export function matchingExistingSite(coordinates, sites) {
+  let match = null;
+  for (const site of sites) {
+    if (site?.active !== true || typeof site.latitude !== 'number' || typeof site.longitude !== 'number') continue;
+    const tolerance = typeof site.site_tolerance_m === 'number' && site.site_tolerance_m > 0 ? site.site_tolerance_m : DEFAULT_SITE_TOLERANCE_M;
+    const distance = distanceMeters(coordinates, site);
+    if (distance <= tolerance && (!match || distance < match.distance)) match = { site, distance };
+  }
+  return match;
+}
+
 export async function proposeCoordinates({ db, auth, uid, data, serverTimestamp }) {
   object(data, ['proposalId', 'kind', 'siteId', 'latitude', 'longitude', 'gpsAccuracyM', 'reason', 'proposedSiteName']);
   const id = proposalId(data.proposalId);
@@ -81,7 +103,10 @@ export async function proposeCoordinates({ db, auth, uid, data, serverTimestamp 
   const profileRef = db.collection('users').doc(uid);
   const siteRef = db.collection('siteCatalog').doc(targetSiteId);
   return db.runTransaction(async tx => {
-    const [existing, profileSnapshot, siteSnapshot] = await Promise.all([tx.get(proposalRef), tx.get(profileRef), tx.get(siteRef)]);
+    const [existing, profileSnapshot, siteSnapshot, activeSites] = await Promise.all([
+      tx.get(proposalRef), tx.get(profileRef), tx.get(siteRef),
+      data.kind === 'NEW_SITE' ? tx.get(db.collection('siteCatalog').where('active', '==', true)) : null,
+    ]);
     activeProfile(profileSnapshot.data(), account);
     if (existing.exists) {
       const previous = existing.data();
@@ -94,6 +119,13 @@ export async function proposeCoordinates({ db, auth, uid, data, serverTimestamp 
       fail('failed-precondition', 'The selected monitoring site is unavailable.');
     }
     if (data.kind === 'NEW_SITE' && siteSnapshot.exists) fail('already-exists', 'The proposed monitoring site already exists.');
+    if (data.kind === 'NEW_SITE') {
+      const match = matchingExistingSite(coordinates, activeSites.docs.map((doc) => doc.data()));
+      if (match) {
+        const name = typeof match.site.site_name_display === 'string' && match.site.site_name_display.trim() ? match.site.site_name_display.trim() : 'an existing monitoring site';
+        fail('already-exists', `This position is ${Math.round(match.distance)} m from ${name}, inside its site tolerance. Choose that site, or propose a correction to its location.`);
+      }
+    }
     const site = siteSnapshot.data();
     const original = site ? coordinatePair(site.latitude, site.longitude) : null;
     tx.create(proposalRef, {

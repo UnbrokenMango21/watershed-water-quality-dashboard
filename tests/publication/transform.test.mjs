@@ -78,3 +78,25 @@ test('water depth publishes as a normalized length measurement without expanding
   assert.equal(Object.hasOwn(bundle.observationFeature.attributes, 'water_depth_m'), false);
   assert.equal(Object.hasOwn(bundle.observationFeature.attributes, 'water_color'), false);
 });
+
+test('schema 0.3.0 field context stays private: no new revision field reaches the ArcGIS features', () => {
+  const v3 = {
+    ...revision, schema_version: '0.3.0', weather_condition: 'Sunny/Clear', water_color: null, water_clarity: 'Slightly turbid',
+    flow_condition: 'Normal', precipitation: 'Light', riparian_buffer: 'Good (51-75%)', air_temp_entered_value: 59, air_temp_entered_unit: 'F',
+    air_temp_c: 15, collector_organization: 'Example University', field_notes_original: 'Culvert replaced upstream last month.',
+  };
+  const bundle = buildPublicationBundle({ submission, revision: v3, site, measurements });
+  const published = [bundle.observationFeature.attributes, bundle.siteFeature.attributes, ...bundle.measurements.map((row) => row.attributes)];
+  for (const key of ['water_clarity', 'precipitation', 'riparian_buffer', 'air_temp_entered_value', 'air_temp_entered_unit', 'air_temp_c', 'collector_organization', 'field_notes_original', 'water_color']) {
+    assert.equal(published.some((attributes) => Object.hasOwn(attributes, key)), false, `${key} must not be published`);
+  }
+  const text = JSON.stringify(bundle);
+  for (const value of ['Example University', 'Culvert replaced', 'Slightly turbid', 'Good (51-75%)']) assert.equal(text.includes(value), false, `${value} must not be published`);
+});
+
+test('ORP retired from 0.3.0 still publishes for an approved historical record', () => {
+  const orp = { measurement_id: 'm-orp', parameter_code: 'ORP_MV', value: -122.4, unit_code: 'mV', entered_value: -0.1224, entered_unit_code: 'v' };
+  const bundle = buildPublicationBundle({ submission, revision, site, measurements: [...measurements, orp] });
+  assert.equal(bundle.observationFeature.attributes.orp_mv, -122.4);
+  assert.equal(bundle.measurements.find((row) => row.attributes.parameter_code === 'ORP_MV').attributes.display_name, 'ORP');
+});

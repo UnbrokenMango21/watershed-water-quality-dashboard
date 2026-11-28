@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-const measurementCatalog = new Map(JSON.parse(readFileSync(new URL('../config/production_measurement_catalog.json', import.meta.url), 'utf8')).measurements.filter((m) => m.support === 'FULLY_SUPPORTED').map((m) => [m.parameterCode, m]));
+// RETIRED parameters (ORP from schema 0.3.0) stay publishable for approved historical records.
+const measurementCatalog = new Map(JSON.parse(readFileSync(new URL('../config/production_measurement_catalog.json', import.meta.url), 'utf8')).measurements.filter((m) => m.support === 'FULLY_SUPPORTED' || m.support === 'RETIRED').map((m) => [m.parameterCode, m]));
 
 export class PublicationEligibilityError extends Error {
   constructor(message) {

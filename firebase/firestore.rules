@@ -154,6 +154,13 @@ service cloud.firestore {
         "weather_condition",
         "water_color",
         "flow_condition",
+        "water_clarity",
+        "precipitation",
+        "riparian_buffer",
+        "air_temp_entered_value",
+        "air_temp_entered_unit",
+        "air_temp_c",
+        "collector_organization",
         "collection_stage",
         "data_collected_by",
         "test_type",
@@ -211,14 +218,61 @@ service cloud.firestore {
           && f >= c * 9 / 5 + 32 - 0.36 && f <= c * 9 / 5 + 32 + 0.36);
     }
 
+    // Contracts with optional numeric values, visual observations and analysis provenance.
+    function modernSchema(version) {
+      return version in ["0.2.0", "0.3.0"];
+    }
+
+    // Required before final submission; Unknown is always allowed. 0.3.0 (supervisor email
+    // 2026-10-20) replaces the weather and flow choices and Water Color with Water Clarity, and adds
+    // Precipitation. Values are never translated between vocabularies.
     function validVisualObservations(data) {
-      return data.get("weather_condition", "") in ["Clear", "Partly Cloudy", "Cloudy", "Overcast", "Light Rain", "Heavy Rain", "Snow", "Windy", "Other", "Unknown"]
-        && data.get("water_color", "") in ["Clear", "Light Brown", "Dark Brown", "Greenish", "Turbid/Murky", "Other", "Unknown"]
-        && data.get("flow_condition", "") in ["No Visible Flow", "Low", "Moderate", "High", "Unknown"];
+      return data.schema_version == "0.3.0"
+        ? data.get("weather_condition", "") in ["Sunny/Clear", "Partly Cloudy", "Cloudy", "Light Rain", "Heavy Rain", "Snow", "Unknown"]
+          && data.get("water_clarity", "") in ["Clear", "Slightly turbid", "Turbid/muddy", "Highly opaque", "Unknown"]
+          && data.get("flow_condition", "") in ["Dry", "Low", "Normal", "High", "Unknown"]
+          && data.get("precipitation", "") in ["None", "Light", "Heavy", "Unknown"]
+        : data.get("weather_condition", "") in ["Clear", "Partly Cloudy", "Cloudy", "Overcast", "Light Rain", "Heavy Rain", "Snow", "Windy", "Other", "Unknown"]
+          && data.get("water_color", "") in ["Clear", "Light Brown", "Dark Brown", "Greenish", "Turbid/Murky", "Other", "Unknown"]
+          && data.get("flow_condition", "") in ["No Visible Flow", "Low", "Moderate", "High", "Unknown"];
+    }
+
+    // Optional 0.3.0 air temperature: absent/null together, or a finite entered value and unit with a
+    // consistent Celsius value inside the engineering validity bound.
+    function validOptionalAirTemperature(data) {
+      let entered = data.get("air_temp_entered_value", null);
+      let unit = data.get("air_temp_entered_unit", null);
+      let c = data.get("air_temp_c", null);
+      return (entered == null && unit == null && c == null)
+        || (entered is number && c is number && unit in ["C", "F"]
+          && c >= -45 && c <= 50
+          && ((unit == "C" && c >= entered - 0.2 && c <= entered + 0.2)
+            || (unit == "F" && c >= (entered - 32) * 5 / 9 - 0.2 && c <= (entered - 32) * 5 / 9 + 0.2)));
+    }
+
+    // Checked on every collector write. 0.3.0 no longer records Water Color and may carry the optional
+    // riparian buffer, air temperature and organization; earlier contracts never carry the 0.3.0 fields.
+    function validObservationContext(data) {
+      let org = data.get("collector_organization", null);
+      let riparian = data.get("riparian_buffer", null);
+      return data.schema_version == "0.3.0"
+        ? data.get("water_color", null) == null
+          && (data.get("water_clarity", null) == null || data.water_clarity is string)
+          && (data.get("precipitation", null) == null || data.precipitation is string)
+          && (riparian == null || riparian in ["Excellent (>75% cover)", "Good (51-75%)", "Fair (25-50%)", "Poor (<25%)"])
+          && (org == null || (org is string && org.size() > 0 && org.size() <= 200))
+          && validOptionalAirTemperature(data)
+        : data.get("water_clarity", null) == null
+          && data.get("precipitation", null) == null
+          && riparian == null
+          && org == null
+          && data.get("air_temp_entered_value", null) == null
+          && data.get("air_temp_entered_unit", null) == null
+          && data.get("air_temp_c", null) == null;
     }
 
     function validSubmittedScience(data) {
-      return data.schema_version == "0.2.0"
+      return modernSchema(data.schema_version)
         && validVisualObservations(data)
         && data.get("collection_stage", "") in ["LAB_COMPLETED", "READY_FOR_REVIEW"]
         && validTestType(data.test_type)
@@ -270,17 +324,23 @@ service cloud.firestore {
         && nonEmptyString(request.resource.data.method_name)
         && (request.resource.data.instrument_name == null || request.resource.data.instrument_name is string)
         && validOptionalTemperature(request.resource.data)
-        && (request.resource.data.schema_version == "0.2.0" || validLegacyScience(request.resource.data))
-        // A revision follows its observation's contract; a legacy observation may only be corrected
-        // forward to 0.2.0, never a 0.2.0 observation back to the legacy contract.
-        && (request.resource.data.schema_version == get(submissionPath(submissionId)).data.schema_version
-          || (get(submissionPath(submissionId)).data.schema_version == "0.1.0" && request.resource.data.schema_version == "0.2.0"))
+        && validObservationContext(request.resource.data)
+        && (modernSchema(request.resource.data.schema_version) || validLegacyScience(request.resource.data))
+        // A revision follows its observation's contract or moves it forward (0.1.0 -> 0.2.0/0.3.0,
+        // 0.2.0 -> 0.3.0); it never moves an observation back to an earlier contract.
+        && validSchemaProgression(get(submissionPath(submissionId)).data.schema_version, request.resource.data.schema_version)
         && nonEmptyString(request.resource.data.mobile_app_version)
         && (
           (get(submissionPath(submissionId)).data.status == "DRAFT" && request.resource.data.revision_no == 1)
           || (get(submissionPath(submissionId)).data.status == "NEEDS_CORRECTION"
             && request.resource.data.revision_no == get(submissionPath(submissionId)).data.current_revision_no + 1)
         );
+    }
+
+    function validSchemaProgression(previous, next) {
+      return next == previous
+        || (previous == "0.1.0" && next in ["0.2.0", "0.3.0"])
+        || (previous == "0.2.0" && next == "0.3.0");
     }
 
     function validCollectorRevisionUpdate() {
@@ -294,7 +354,11 @@ service cloud.firestore {
         && request.resource.data.collector_user_id == resource.data.collector_user_id
         && request.resource.data.site_id == resource.data.site_id
         && request.resource.data.created_at == resource.data.created_at
-        && request.resource.data.schema_version == resource.data.schema_version
+        // Only a mutable draft may move forward from 0.2.0 to 0.3.0 (an app upgraded while the draft
+        // was open). Submitted revisions never change, and no revision moves back to a legacy contract.
+        && (request.resource.data.schema_version == resource.data.schema_version
+          || (resource.data.schema_version == "0.2.0" && request.resource.data.schema_version == "0.3.0"))
+        && validObservationContext(request.resource.data)
         && request.resource.data.revision_status in ["DRAFT", "SUBMITTED"]
         && (request.resource.data.revision_status == "DRAFT"
           ? request.resource.data.submitted_at == null
@@ -332,7 +396,7 @@ service cloud.firestore {
       return parameterCode in ["CHLORIDE_MG_L", "SULFATE_MG_L", "NITRATE_MG_L", "PHOSPHATE_MG_L"];
     }
 
-    // 0.2.0 laboratory parameters always record where and when they were analyzed. Other
+    // 0.2.0 and 0.3.0 laboratory parameters always record where and when they were analyzed. Other
     // parameters record it only when the method makes it known (a field method); otherwise all
     // three fields stay null rather than asserting provenance nobody entered. Legacy 0.1.0
     // measurements predate the fields and must not carry them.
@@ -340,7 +404,7 @@ service cloud.firestore {
       let stage = data.get("analysis_stage", null);
       let analyzedAt = data.get("analyzed_at", null);
       let reason = data.get("field_exception_reason", null);
-      return schemaVersion == "0.2.0"
+      return modernSchema(schemaVersion)
         ? (stage == null && analyzedAt == null && reason == null && !labDependentParameter(data.parameter_code))
           || (stage in ["FIELD", "LAB"]
             && analyzedAt is timestamp
@@ -378,6 +442,14 @@ service cloud.firestore {
         || (parameterCode == "DISCHARGE_M3_S" && enteredUnitCode in ["m3-s", "l-s", "ft3-s", "gal-min"]);
     }
 
+    // ORP is no longer collected from 0.3.0. A 0.3.0 revision may carry it only when its observation
+    // was first recorded under 0.1.0 or 0.2.0 (a correction or an upgraded draft of an earlier reading).
+    function retiredParameterAllowed(submissionId, parameterCode, schemaVersion) {
+      return parameterCode != "ORP_MV"
+        || schemaVersion != "0.3.0"
+        || get(submissionPath(submissionId)).data.schema_version in ["0.1.0", "0.2.0"];
+    }
+
     function validMeasurement(submissionId, revisionId, measurementId) {
       let schemaVersion = get(revisionPath(submissionId, revisionId)).data.get("schema_version", null);
       return request.resource.data.keys().hasOnly(measurementAllowedKeys())
@@ -401,12 +473,13 @@ service cloud.firestore {
         && validEnteredUnit(request.resource.data.parameter_code, request.resource.data.entered_unit_code)
         && nonEmptyString(request.resource.data.method_name)
         // Instrument became optional in 0.2.0; legacy 0.1.0 measurements keep requiring it.
-        && (schemaVersion == "0.2.0"
+        && (modernSchema(schemaVersion)
           ? (request.resource.data.instrument_name == null || request.resource.data.instrument_name is string)
           : nonEmptyString(request.resource.data.instrument_name))
         && (request.resource.data.parameter_code != "WATER_DEPTH_M" || request.resource.data.value >= 0)
         && request.resource.data.entered_at is timestamp
-        && validAnalysisProvenance(request.resource.data, schemaVersion);
+        && validAnalysisProvenance(request.resource.data, schemaVersion)
+        && retiredParameterAllowed(submissionId, request.resource.data.parameter_code, schemaVersion);
     }
 
     function attachmentAllowedKeys() {
@@ -500,7 +573,7 @@ service cloud.firestore {
         && request.resource.data.created_at is timestamp
         && request.resource.data.updated_at is timestamp
         && request.resource.data.submitted_at == null
-        && request.resource.data.schema_version in ["0.1.0", "0.2.0"]
+        && request.resource.data.schema_version in ["0.1.0", "0.2.0", "0.3.0"]
         && nonEmptyString(request.resource.data.mobile_app_version)
         && request.resource.data.keys().hasOnly([
           "submission_id",

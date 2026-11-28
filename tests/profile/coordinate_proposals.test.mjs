@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { initializeApp, deleteApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue, Timestamp, GeoPoint } from 'firebase-admin/firestore';
-import { coordinatePair, proposeCoordinates, decideCoordinates } from '../../profile/coordinate_proposals.mjs';
+import { coordinatePair, proposeCoordinates, decideCoordinates, matchingExistingSite, distanceMeters } from '../../profile/coordinate_proposals.mjs';
 
 const correction = (siteId, overrides = {}) => ({ proposalId: randomUUID(), kind: 'COORDINATE_CORRECTION', siteId,
   latitude: 40.794, longitude: -77.861, gpsAccuracyM: 4.5, reason: 'The measured site location is north of the current point.', ...overrides });
@@ -30,6 +30,18 @@ test('coordinate proposals require authenticated verified users and decision pat
   await assert.rejects(proposeCoordinates({ data: correction('site-a'), uid: 'unverified', auth }), error => error.code === 'failed-precondition');
   const collectorAuth = { getUser: async () => ({ disabled: false, email: 'verified@example.test', emailVerified: true, customClaims: { role: 'COLLECTOR' } }) };
   await assert.rejects(decideCoordinates({ data: approval(randomUUID()), uid: 'collector', auth: collectorAuth }), error => error.code === 'permission-denied');
+});
+
+test('a new-site position inside an existing active site tolerance matches that station instead of duplicating it', () => {
+  const site = { active: true, latitude: 40.7934, longitude: -77.86, site_tolerance_m: 30, site_name_display: 'Existing station' };
+  assert.ok(Math.abs(distanceMeters({ latitude: 40.7934, longitude: -77.86 }, { latitude: 40.7935, longitude: -77.86 }) - 11.1) < 0.2);
+  assert.equal(matchingExistingSite({ latitude: 40.7935, longitude: -77.86 }, [site])?.site, site);
+  assert.equal(matchingExistingSite({ latitude: 40.7940, longitude: -77.86 }, [site]), null, '67 m is outside a 30 m tolerance');
+  assert.equal(matchingExistingSite({ latitude: 40.7940, longitude: -77.86 }, [{ ...site, site_tolerance_m: 100 }])?.site.site_tolerance_m, 100);
+  assert.equal(matchingExistingSite({ latitude: 40.7935, longitude: -77.86 }, [{ ...site, active: false }]), null, 'inactive sites are not reused');
+  // Missing tolerance falls back to the shared 30 m default; the nearest match wins.
+  const near = { ...site, latitude: 40.79346, site_tolerance_m: undefined, site_name_display: 'Nearer' };
+  assert.equal(matchingExistingSite({ latitude: 40.79345, longitude: -77.86 }, [site, near])?.site.site_name_display, 'Nearer');
 });
 
 const emulated = Boolean(process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMULATOR_HOST);
@@ -120,6 +132,10 @@ test('private coordinate workflow is atomic, revision checked, idempotent and ke
         reason: 'Request monitoring at a new surveyed location.', proposedSiteName: 'Proposed field site' };
       ids.push(data.proposalId);
       const result = await proposeCoordinates({ ...input, uid: collector, data }); newSites.push(result.siteId);
+      // A new site at an existing active station (inside its tolerance) is refused: reuse that station.
+      const current = (await siteRef.get()).data();
+      const duplicateOfExisting = { ...data, proposalId: randomUUID(), latitude: current.latitude + 0.0001, longitude: current.longitude };
+      await assert.rejects(proposeCoordinates({ ...input, uid: collector, data: duplicateOfExisting }), error => error.code === 'already-exists' && /Private field site/.test(error.message));
       assert.equal((await db.collection('siteCatalog').doc(result.siteId).get()).exists, false);
       await assert.rejects(decideCoordinates({ ...input, uid: reviewer, data: approval(data.proposalId) }), error => error.code === 'invalid-argument');
       await decideCoordinates({ ...input, uid: reviewer, data: { ...approval(data.proposalId), siteName: 'Approved field site', siteCode: 'REVIEW-NEW', siteToleranceM: 25 } });

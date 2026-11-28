@@ -58,7 +58,7 @@ test('production measurement catalog classifies every approved UI measurement ex
 
   assert.deepEqual(keys, expectedKeys);
   assert.equal(new Set(keys).size, keys.length);
-  assert.ok(production.measurements.every(({ support }) => ['FULLY_SUPPORTED', 'FEATURE_GATED'].includes(support)));
+  assert.ok(production.measurements.every(({ support }) => ['FULLY_SUPPORTED', 'RETIRED', 'FEATURE_GATED'].includes(support)));
 
   const supportedCodes = new Set(
     production.measurements
@@ -70,6 +70,37 @@ test('production measurement catalog classifies every approved UI measurement ex
     new Set([...protocol.requiredCoreParameters, ...protocol.optionalParameters].filter((code) => code !== 'WATER_TEMP_C')),
   );
   assert.ok(production.measurements.filter(({ support }) => support === 'FEATURE_GATED').every(({ parameterCode }) => parameterCode == null));
+
+  // A retired parameter keeps its code and canonical unit so historical records stay valid, and the
+  // protocol names it as retired instead of offering it for new observations.
+  const retired = production.measurements.filter(({ support }) => support === 'RETIRED');
+  assert.deepEqual(retired.map(({ parameterCode }) => parameterCode), protocol.retiredParameters.map(({ code }) => code));
+  assert.ok(retired.every(({ parameterCode, canonicalUnit, serializationTarget }) => parameterCode && canonicalUnit && serializationTarget === 'measurement'));
+  assert.ok(retired.every(({ parameterCode }) => !protocol.optionalParameters.includes(parameterCode)));
+  assert.ok(retired.every(({ parameterCode }) => readConfig('validation_rules.json').parameters[parameterCode]), 'retired parameters keep their validation profile');
+});
+
+// The shared vocabularies live in three places (protocol, validation rules, Firestore rules); the
+// native apps mirror them in code and their golden tests pin the serialized values.
+test('visual observation vocabularies agree across protocol, validation rules and Firestore rules', () => {
+  const protocol = readConfig('collection_protocol.json');
+  const validation = readConfig('validation_rules.json');
+  const rules = readFileSync(new URL('../../firebase/firestore.rules', import.meta.url), 'utf8');
+  assert.deepEqual(protocol.visualObservationsBySchema, validation.visualObservationsBySchema);
+  assert.deepEqual(Object.keys(protocol.visualObservationsBySchema), ['0.2.0', '0.3.0']);
+  assert.equal(protocol.protocolVersion, '0.3.0');
+  assert.deepEqual(validation.modernSchemas, Object.keys(protocol.visualObservationsBySchema));
+  for (const vocabulary of Object.values(protocol.visualObservationsBySchema)) {
+    for (const [field, choices] of Object.entries(vocabulary)) {
+      const literal = `[${choices.map((choice) => JSON.stringify(choice)).join(', ')}]`;
+      assert.ok(rules.includes(`"${field}", "") in ${literal}`), `firestore.rules must list ${field} as ${literal}`);
+    }
+  }
+  const riparian = protocol.optionalFieldObservations.riparian_buffer.choices;
+  assert.deepEqual(validation.optionalObservationsBySchema['0.3.0'].riparian_buffer, riparian);
+  assert.ok(rules.includes(`riparian in [${riparian.map((choice) => JSON.stringify(choice)).join(', ')}]`));
+  assert.deepEqual(validation.airTemperature.hardRangeC, protocol.optionalFieldObservations.air_temperature.hardRangeC);
+  assert.ok(rules.includes(`c >= ${validation.airTemperature.hardRangeC[0]} && c <= ${validation.airTemperature.hardRangeC[1]}`));
 });
 
 test('mobile golden fixtures use exact test types and deterministic retry-stable measurement IDs', () => {

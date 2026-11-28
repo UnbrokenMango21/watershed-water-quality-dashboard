@@ -1,5 +1,5 @@
 {
-  "protocolVersion": "0.2.0",
+  "protocolVersion": "0.3.0",
   "dashboardTitle": "Central PA Watershed Dashboard",
   "requiredStructuralFields": [
     "siteId",
@@ -12,8 +12,9 @@
     "longitude",
     "gpsAccuracyM",
     "weatherCondition",
-    "waterColor",
-    "flowCondition"
+    "flowCondition",
+    "waterClarity",
+    "precipitation"
   ],
   "requiredCoreParameters": [],
   "optionalParameters": [
@@ -23,7 +24,6 @@
     "CONDUCTIVITY_US_CM",
     "DO_PERCENT",
     "TDS_MG_L",
-    "ORP_MV",
     "CHLORIDE_MG_L",
     "SULFATE_MG_L",
     "NITRATE_MG_L",
@@ -98,35 +98,111 @@
     "finalHistoricalUploadPerformedByProjectOwner": true,
     "purpose": "End-to-end ingestion acceptance test"
   },
-  "visualObservations": {
-    "weather_condition": [
-      "Clear",
-      "Partly Cloudy",
-      "Cloudy",
-      "Overcast",
-      "Light Rain",
-      "Heavy Rain",
-      "Snow",
-      "Windy",
-      "Other",
-      "Unknown"
-    ],
-    "water_color": [
-      "Clear",
-      "Light Brown",
-      "Dark Brown",
-      "Greenish",
-      "Turbid/Murky",
-      "Other",
-      "Unknown"
-    ],
-    "flow_condition": [
-      "No Visible Flow",
-      "Low",
-      "Moderate",
-      "High",
-      "Unknown"
-    ]
+  "visualObservationsBySchema": {
+    "0.2.0": {
+      "weather_condition": [
+        "Clear",
+        "Partly Cloudy",
+        "Cloudy",
+        "Overcast",
+        "Light Rain",
+        "Heavy Rain",
+        "Snow",
+        "Windy",
+        "Other",
+        "Unknown"
+      ],
+      "water_color": [
+        "Clear",
+        "Light Brown",
+        "Dark Brown",
+        "Greenish",
+        "Turbid/Murky",
+        "Other",
+        "Unknown"
+      ],
+      "flow_condition": [
+        "No Visible Flow",
+        "Low",
+        "Moderate",
+        "High",
+        "Unknown"
+      ]
+    },
+    "0.3.0": {
+      "weather_condition": [
+        "Sunny/Clear",
+        "Partly Cloudy",
+        "Cloudy",
+        "Light Rain",
+        "Heavy Rain",
+        "Snow",
+        "Unknown"
+      ],
+      "water_clarity": [
+        "Clear",
+        "Slightly turbid",
+        "Turbid/muddy",
+        "Highly opaque",
+        "Unknown"
+      ],
+      "flow_condition": [
+        "Dry",
+        "Low",
+        "Normal",
+        "High",
+        "Unknown"
+      ],
+      "precipitation": [
+        "None",
+        "Light",
+        "Heavy",
+        "Unknown"
+      ]
+    }
+  },
+  "visualObservationPolicy": {
+    "source": "Supervisor email 2026-10-20 (visual inspection at the start of data entry).",
+    "required": "Every listed field is required before final submission; Unknown is always allowed.",
+    "vocabularyChanges": "0.3.0 replaces the 0.2.0 weather and flow choices and replaces Water Color with Water Clarity. Values are never translated between vocabularies: a 0.3.0 revision of an older observation keeps only a choice whose exact label is in the 0.3.0 list and asks the collector to choose the rest again.",
+    "waterColor": "Not collected from 0.3.0; written as null."
+  },
+  "optionalFieldObservations": {
+    "riparian_buffer": {
+      "fromSchema": "0.3.0",
+      "choices": [
+        "Excellent (>75% cover)",
+        "Good (51-75%)",
+        "Fair (25-50%)",
+        "Poor (<25%)"
+      ],
+      "missing": "null"
+    },
+    "air_temperature": {
+      "fromSchema": "0.3.0",
+      "fields": [
+        "air_temp_entered_value",
+        "air_temp_entered_unit",
+        "air_temp_c"
+      ],
+      "allowedInputUnits": [
+        "C",
+        "F"
+      ],
+      "canonicalUnit": "C",
+      "hardRangeC": [
+        -45,
+        50
+      ],
+      "missing": "all three null"
+    },
+    "collector_organization": {
+      "fromSchema": "0.3.0",
+      "label": "If you are part of an organization or university, please list that here",
+      "maxLength": 200,
+      "missing": "null",
+      "public": false
+    }
   },
   "numericMeasurementPolicy": "All numerical measurements are optional. Missing values remain null/absent; an entered value must satisfy its unit and conversion contract.",
   "laboratoryPolicy": {
@@ -149,6 +225,21 @@
     "categoryRequired": true,
     "otherTextLabel": "Method / Instrument",
     "instrumentDetailsOptional": true,
-    "appliesTo": "each sampling record, never a permanent site preference"
-  }
+    "appliesTo": "each sampling record, never a permanent site preference",
+    "pageTitle": "Instruments/Methods"
+  },
+  "optionalStructuralFields": [
+    "riparianBuffer",
+    "airTemperature",
+    "collectorOrganization"
+  ],
+  "retiredParameters": [
+    {
+      "code": "ORP_MV",
+      "retiredFromSchema": "0.3.0",
+      "source": "Supervisor email 2026-10-20: ORP is no longer collected.",
+      "compatibility": "Not offered for new observations. Accepted on a 0.3.0 revision only when its observation was first recorded under 0.1.0 or 0.2.0 (a correction or upgraded draft carrying an earlier reading). Historical values stay readable, reviewable and publishable."
+    }
+  ],
+  "notesPrompt": "Anything a reviewer should know, including recent disturbances or restoration practices near the stream."
 }

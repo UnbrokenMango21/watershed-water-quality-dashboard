@@ -709,7 +709,7 @@ test('installed 0.1.0 clients keep their original contract during the transition
   await assertSucceeds(setDoc(legacyMeasurement, legacyValue));
   await assertSucceeds(updateDoc(revision, { revision_status: 'SUBMITTED', submitted_at: serverTimestamp() }));
   await assertSucceeds(updateDoc(parent, { status: 'SUBMITTED', submitted_at: serverTimestamp(), updated_at: serverTimestamp() }));
-  await assertFails(setDoc(doc(db, 'submissions/unknown-schema'), draftSubmission({ submission_id: 'unknown-schema', schema_version: '0.3.0' })));
+  await assertFails(setDoc(doc(db, 'submissions/unknown-schema'), draftSubmission({ submission_id: 'unknown-schema', schema_version: '0.4.0' })));
 });
 
 test('a revision cannot change schema version to escape its contract', async () => {
@@ -746,4 +746,93 @@ test('legacy 0.1.0 measurements still require an instrument; 0.2.0 measurements 
   await assertSucceeds(setDoc(doc(db, path), legacyValue));
   await seed(`submissions/${submissionId}/revisions/${revisionId}`, draftRevision());
   await assertSucceeds(setDoc(doc(db, path), measurement('m-1', { instrument_name: null })));
+});
+
+// Schema 0.3.0 (supervisor email 2026-10-20): visual inspection vocabularies, optional riparian
+// buffer / air temperature / organization, and ORP retired for new observations.
+function v3Revision(overrides = {}) {
+  return draftRevision({
+    schema_version: '0.3.0', weather_condition: 'Sunny/Clear', water_color: null, water_clarity: 'Slightly turbid',
+    flow_condition: 'Normal', precipitation: 'Light', riparian_buffer: 'Good (51-75%)', air_temp_entered_value: 59,
+    air_temp_entered_unit: 'F', air_temp_c: 15, collector_organization: 'Example University', instrument_name: null, ...overrides,
+  });
+}
+
+test('v0.3 revisions: supervisor vocabularies, optional context and the trusted submission path', async () => {
+  const db = env.authenticatedContext('collector-a').firestore();
+  const parent = doc(db, `submissions/${submissionId}`);
+  const revision = doc(db, `submissions/${submissionId}/revisions/${revisionId}`);
+  await assertSucceeds(setDoc(parent, draftSubmission({ schema_version: '0.3.0' })));
+  // Optional context is validated on every write; missing values are null.
+  await assertFails(setDoc(revision, v3Revision({ water_color: 'Clear' })));
+  await assertFails(setDoc(revision, v3Revision({ riparian_buffer: 'Mostly trees' })));
+  await assertFails(setDoc(revision, v3Revision({ collector_organization: '' })));
+  await assertFails(setDoc(revision, v3Revision({ collector_organization: 'x'.repeat(201) })));
+  await assertFails(setDoc(revision, v3Revision({ air_temp_c: null })));
+  await assertFails(setDoc(revision, v3Revision({ air_temp_c: 20 })));
+  await assertFails(setDoc(revision, v3Revision({ air_temp_entered_value: 60, air_temp_entered_unit: 'C', air_temp_c: 60 })));
+  await assertSucceeds(setDoc(revision, v3Revision({ riparian_buffer: null, collector_organization: null, air_temp_entered_value: null, air_temp_entered_unit: null, air_temp_c: null, weather_condition: '', precipitation: '' })));
+  await assertSucceeds(setDoc(revision, v3Revision()));
+  // Final submission requires the four visual observations in the 0.3.0 vocabularies.
+  for (const invalid of [{ weather_condition: 'Clear' }, { flow_condition: 'Moderate' }, { water_clarity: '' }, { precipitation: 'Drizzle' }]) {
+    await assertSucceeds(setDoc(revision, v3Revision(invalid)));
+    await assertFails(updateDoc(revision, { revision_status: 'SUBMITTED', submitted_at: serverTimestamp() }));
+  }
+  await assertSucceeds(setDoc(revision, v3Revision({ weather_condition: 'Unknown', water_clarity: 'Unknown', flow_condition: 'Unknown', precipitation: 'Unknown' })));
+  await assertSucceeds(updateDoc(revision, { revision_status: 'SUBMITTED', submitted_at: serverTimestamp() }));
+  await assertSucceeds(updateDoc(parent, { status: 'SUBMITTED', submitted_at: serverTimestamp(), updated_at: serverTimestamp() }));
+  await assertFails(updateDoc(revision, { collector_organization: 'Changed later' }));
+});
+
+test('earlier contracts never carry 0.3.0 fields, and 0.3.0 never falls back to Water Color', async () => {
+  const db = env.authenticatedContext('collector-a').firestore();
+  const revision = doc(db, `submissions/${submissionId}/revisions/${revisionId}`);
+  await seed(`submissions/${submissionId}`, draftSubmission());
+  for (const field of [{ water_clarity: 'Clear' }, { precipitation: 'None' }, { riparian_buffer: 'Poor (<25%)' }, { collector_organization: 'Org' }, { air_temp_entered_value: 10, air_temp_entered_unit: 'C', air_temp_c: 10 }]) {
+    await assertFails(setDoc(revision, draftRevision(field)));
+  }
+  await assertSucceeds(setDoc(revision, draftRevision()));
+  // A 0.2.0 vocabulary on a 0.3.0 record cannot be submitted.
+  await env.clearFirestore();
+  await seed(`siteCatalog/${siteId}`, { site_id: siteId, active: true });
+  await seed(`submissions/${submissionId}`, draftSubmission({ schema_version: '0.3.0' }));
+  await seed(`submissions/${submissionId}/revisions/${revisionId}`, v3Revision({ weather_condition: 'Clear', water_color: null, water_clarity: null, flow_condition: 'Low', precipitation: null }));
+  await assertFails(updateDoc(revision, { revision_status: 'SUBMITTED', submitted_at: serverTimestamp() }));
+});
+
+test('a mutable 0.2.0 draft may move forward to 0.3.0; submitted revisions and downgrades may not', async () => {
+  const db = env.authenticatedContext('collector-a').firestore();
+  const revision = doc(db, `submissions/${submissionId}/revisions/${revisionId}`);
+  await seed(`submissions/${submissionId}`, draftSubmission());
+  await seed(`submissions/${submissionId}/revisions/${revisionId}`, draftRevision());
+  await assertSucceeds(setDoc(revision, v3Revision()));
+  await assertFails(setDoc(revision, draftRevision()), 'no move back to 0.2.0');
+  await seed(`submissions/${submissionId}/revisions/${revisionId}`, draftRevision({ revision_status: 'SUBMITTED', submitted_at: nowString() }));
+  await assertFails(setDoc(revision, v3Revision({ revision_status: 'SUBMITTED', submitted_at: nowString() })));
+  // Corrections move older observations forward to 0.3.0, never a 0.3.0 observation back.
+  const correction = doc(db, `submissions/${submissionId}/revisions/${correctionRevisionId}`);
+  for (const previous of ['0.1.0', '0.2.0']) {
+    await seed(`submissions/${submissionId}`, draftSubmission({ status: 'NEEDS_CORRECTION', schema_version: previous }));
+    await assertSucceeds(setDoc(correction, v3Revision({ revision_id: correctionRevisionId, revision_no: 2 })));
+    await env.withSecurityRulesDisabled(async (ctx) => deleteDoc(doc(ctx.firestore(), `submissions/${submissionId}/revisions/${correctionRevisionId}`)));
+  }
+  await seed(`submissions/${submissionId}`, draftSubmission({ status: 'NEEDS_CORRECTION', schema_version: '0.3.0' }));
+  await assertFails(setDoc(correction, draftRevision({ revision_id: correctionRevisionId, revision_no: 2 })));
+  await assertSucceeds(setDoc(correction, v3Revision({ revision_id: correctionRevisionId, revision_no: 2 })));
+});
+
+test('ORP is retired for new 0.3.0 observations but kept for readings carried forward from earlier contracts', async () => {
+  const db = env.authenticatedContext('collector-a').firestore();
+  const path = `submissions/${submissionId}/revisions/${revisionId}/measurements/m-orp`;
+  const orp = measurement('m-orp', { parameter_code: 'ORP_MV', display_name: 'ORP', value: -122.4, unit_code: 'mV', entered_value: -0.1224, entered_unit_code: 'v' });
+  await seed(`submissions/${submissionId}`, draftSubmission({ schema_version: '0.3.0' }));
+  await seed(`submissions/${submissionId}/revisions/${revisionId}`, v3Revision());
+  await assertFails(setDoc(doc(db, path), orp));
+  await assertSucceeds(setDoc(doc(db, `submissions/${submissionId}/revisions/${revisionId}/measurements/m-1`), measurement('m-1', { instrument_name: null })));
+  for (const previous of ['0.1.0', '0.2.0']) {
+    await seed(`submissions/${submissionId}`, draftSubmission({ schema_version: previous }));
+    await assertSucceeds(setDoc(doc(db, path), orp));
+  }
+  await seed(`submissions/${submissionId}/revisions/${revisionId}`, draftRevision());
+  await assertSucceeds(setDoc(doc(db, path), orp), '0.2.0 revisions keep ORP');
 });
