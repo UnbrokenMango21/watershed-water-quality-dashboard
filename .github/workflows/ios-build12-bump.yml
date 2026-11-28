@@ -15,7 +15,7 @@ jobs:
       github.event.comment.body == '!bump-ios-build12'
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: release/ios-existing-app-v0.1.0-b12
           fetch-depth: 0
