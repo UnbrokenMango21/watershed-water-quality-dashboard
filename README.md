@@ -1,114 +1,139 @@
-# PA Watershed Watch
+# Watershed Watch
 
-![PA Watershed Watch wordmark](submission/brand/assets/logo/pww-wordmark-horizontal-light-2400w.png)
+![Watershed Watch](brand/logo/watershed-watch-horizontal.svg)
 
-**Field water-quality readings, from a phone at the stream to a public map, with a human scientific review in between.**
+Watershed Watch is a water quality monitoring system for Central Pennsylvania streams, built for a Penn State watershed research program. Field collectors record stream visits in native phone apps. Every submission is checked on the server and reviewed by a person before anything can reach the public. Approved readings are published through ArcGIS to a public website and dashboard that never see collector identities, reviewer notes or private workflow data.
 
-PA Watershed Watch is a monitoring system built for a Penn State watershed research program in Central Pennsylvania. Field collectors record readings such as water temperature, pH and dissolved oxygen in a native iPhone app. Every submission is validated on the server and reviewed by a person before anything can reach the public. Approved readings are published through ArcGIS to a public dashboard that never sees collector identities, reviewer notes or private workflow data.
+The point of the design is a field record whose history can be trusted: what was originally entered, what changed, who reviewed it and what was approved for publication.
 
-It exists because field data is only useful to researchers and the public if its history can be trusted: who collected it, what was originally entered, what changed and who approved it.
-
-I designed and built the system end to end: the SwiftUI app, the Firebase security rules and validation functions, the reviewer console, the ArcGIS publication path, the public dashboard, and the CI and release tooling around them.
-
-## Status
-
-| Surface | State |
-| --- | --- |
-| iPhone app | **1.0.0 (17)** in TestFlight internal testing, built from tag [`ios-1.0.0-b17`](https://github.com/UnbrokenMango21/watershed-water-quality-dashboard/tree/ios-1.0.0-b17). Physical-device acceptance is in progress. |
-| Firebase backend | Security rules and the validation and profile functions are deployed to the development project. |
-| QC Console | Deployed to the development environment for authorized reviewers. |
-| Public dashboard | [Development deployment](https://public-dashboard-dev--central-pa-watershed-dev.us-central1.hosted.app/). It is empty on purpose: no observation has completed human review and publication yet. |
-| ArcGIS | Four anonymous, query-only public views are live and currently hold no records. The publisher stays switched off until the first authorized publication. |
-| Android app | Kept in the repository; release work is deferred until after the iOS milestone. |
-
-Nothing here is a scientific result yet. Test observations are kept private and are never published.
+No readings have been published yet. Test observations stay private and are never published.
 
 ## How a reading becomes public
 
 ```mermaid
 flowchart LR
-  A[iPhone app<br/>SwiftUI] --> B[Firebase Auth + private Firestore<br/>immutable revisions]
-  B --> C[Server validation]
-  C --> D[QC Console<br/>human decision]
-  D -->|request correction| B
-  D -->|approve current revision| E[Server-side publisher]
-  E --> F[Private ArcGIS service]
-  F --> G[Query-only public views]
-  G --> H[Public dashboard]
+  IOS[iPhone app<br/>SwiftUI] --> FB
+  AND[Android app<br/>Kotlin + Compose] --> FB
+  FB[Firebase Auth +<br/>private Firestore<br/>immutable revisions] --> VAL[Server validation]
+  VAL --> QC[QC Console<br/>private, web/]
+  QC -->|request correction| FB
+  QC -->|human approves<br/>current revision| PUB[Server publisher<br/>publication/]
+  PUB --> AGS[Private ArcGIS<br/>service]
+  AGS --> VIEWS[Restricted anonymous<br/>public views]
+  VIEWS --> SITE[Public website<br/>and dashboard<br/>public-dashboard/]
 ```
 
-1. A collector records a visit in the app: site, GPS fix, method, instrument and measurements. Drafts are stored on the device and survive app restarts.
-2. Submitting freezes that revision. The collector can never change it again or write validation, review or publication fields; Firestore security rules enforce this.
-3. A Cloud Function validates the revision against versioned rules, attaches findings and moves it to review.
-4. A reviewer approves, requests a correction with a reason, or rejects it. A correction creates revision 2 and keeps revision 1 intact. Stale decisions on an old revision are refused.
-5. Only the current approved revision is eligible to publish. The dashboard reads anonymous ArcGIS views whose schema is checked field by field and fails closed on anything unexpected.
+1. A collector records a visit in the app: site, GPS fix, method, conditions and whatever was measured. Drafts are saved on the device first.
+2. Submitting freezes that revision. Firestore security rules stop collectors from changing it or from writing validation, review, audit or publication fields.
+3. A Cloud Function validates the revision against versioned rules in `config/` and moves it to review. Findings inform the reviewer and never change what was entered.
+4. A reviewer in the QC Console approves, requests a correction with a reason, or rejects. A correction creates revision N+1 and keeps revision N. Decisions on a stale revision are refused.
+5. Only the current approved revision is eligible to publish. Approval and successful publication are separate states. The publisher runs on the server and is switched off until the first authorized publication.
+6. The public site reads only anonymous, query-only ArcGIS views whose fields are checked against an exact allowlist. Anything unexpected fails closed. Production never falls back to demo data.
 
-The [architecture](docs/ARCHITECTURE.md) and [publication contract](docs/PHASE12_ARCGIS_PUBLICATION.md) cover the trust boundaries in detail.
+Scientific contract (schema 0.2.0, October 2026 supervisor directive): no numeric measurement is required, including water temperature. Weather conditions, water color and flow condition are required before final submission and each allows Unknown. Builds on the 0.1.0 contract keep their original rules until they are retired. See [`config/collection_protocol.json`](config/collection_protocol.json) and the [scientific schema reconciliation](docs/SCIENTIFIC_SCHEMA_RECONCILIATION_2026-10-15.md).
+
+## Current status
+
+Evidence classes: **VERIFIED_THIS_SESSION** means run on 2026-11-28 against commit `6d353f0` in a Linux container. **LIVE_VERIFIED** means read from the live service on 2026-11-28. **HISTORICALLY_TESTED** means recorded in a dated repository document. **SOURCE_PRESENT** means the code exists but was not exercised here. **HUMAN_GATE** means it waits on a person's decision or action. **UNKNOWN** means not established.
+
+| Surface | State | Evidence |
+| --- | --- | --- |
+| iPhone app | Version 1.0.0 (17) is in TestFlight internal testing, built from tag [`ios-1.0.0-b17`](https://github.com/UnbrokenMango21/watershed-water-quality-dashboard/tree/ios-1.0.0-b17) (2026-09-28). That build predates schema 0.2.0. The iOS source has nine later commits, including the 0.2.0 site observations and lab entry; it still carries build number 17 and has no later release tag. Not in the App Store. | HISTORICALLY_TESTED ([metrics ledger](docs/PROJECT_METRICS.md)) |
+| iPhone acceptance | A recorded physical-device run of collect, review, correct and approve on live test accounts. | HUMAN_GATE |
+| Android app | Kotlin and Jetpack Compose source, version 1.0.0. Not distributed: no Google Play listing and no download. | SOURCE_PRESENT |
+| Firebase backend | Security rules, indexes and Cloud Functions (validation trigger, profile and access callables, gated publisher). Rules and the validation function were deployed to the development project in September 2026. | SOURCE_PRESENT, HISTORICALLY_TESTED ([release gates](project-control/RELEASE_GATES.md)) |
+| Contract and publication tests | `test:contracts`: 80 tests, 77 pass and 3 are skipped because they need the Firebase emulators. `test:publication`: 19 of 19 pass. Provisioning privacy unittest: 2 of 2 pass. | VERIFIED_THIS_SESSION |
+| Emulator suites | Firestore and Storage rules, validation, review, trigger and profile suites. Not run here because they need Java and the Firebase emulators. | HISTORICALLY_TESTED |
+| QC Console (`web/`) | Typecheck and production build pass. Deployed to development for authorized reviewers in September 2026. A real reviewer's sign-in and decision are still to be recorded. | VERIFIED_THIS_SESSION (build), HISTORICALLY_TESTED (deploy), HUMAN_GATE (reviewer) |
+| Public website (`public-dashboard/`) | 12 of 12 adapter tests, typecheck and production build pass, producing the seven pages below. The flagship pages on this branch are a draft awaiting visual review and are not deployed. | VERIFIED_THIS_SESSION (build), HUMAN_GATE (visual review, deploy) |
+| Development dashboard | The [development deployment](https://public-dashboard-dev--central-pa-watershed-dev.us-central1.hosted.app/) answered HTTP 200 on 2026-11-28. Which commit it serves was not checked. | LIVE_VERIFIED (reachable), UNKNOWN (version) |
+| ArcGIS public views | Four anonymous views (sites, observations, measurements, latest conditions) each returned a count of 0 on 2026-11-28. | LIVE_VERIFIED |
+| Publisher | `ENABLE_ARCGIS_PUBLICATION_FUNCTION` defaults to off. Activation needs an item-scoped ArcGIS credential and owner approval. | SOURCE_PRESENT, HUMAN_GATE |
+| First publication | Needs a provenance-cleared, non-test observation and an authorized human scientific decision. | HUMAN_GATE |
+
+Nothing here is a scientific result yet.
+
+## Public website
+
+The public site is the Next.js app in `public-dashboard/`. Structure, components, photographs and build steps are in [docs/website/WEBSITE.md](docs/website/WEBSITE.md).
+
+| Route | Purpose |
+| --- | --- |
+| `/` | What Watershed Watch is, the four steps from stream to map, a live line saying what the public record holds, and field photographs |
+| `/dashboard` | The interactive ArcGIS map, site list, site detail and time series, reading only the public views |
+| `/how-it-works` | The path from the phone app through checks, human review and separate publication, and what stays private |
+| `/about` | Who it is for, what it is not, where the map data comes from and current status |
+| `/get-the-app` | Distribution status for iPhone and Android, from `public-dashboard/lib/site/distribution.ts` |
+| `/privacy` | What the website, dashboard and field app collect, and what gets published |
+| `/accessibility` | How the site is built for accessibility, the map's limits and testing so far |
 
 ## Screens
 
-| Public dashboard (labeled demo data) | QC Console (emulator test data) |
+| Public dashboard, production mode against the empty public views | QC Console with emulator test data |
 | --- | --- |
-| ![Dashboard in demo mode with sites, watershed map and pH chart](docs/images/portfolio/dashboard-demo-desktop.png) | ![QC Console record with sample location map](docs/images/portfolio/qc-console-record.png) |
-| ![Dashboard on a phone showing a pH time series](docs/images/portfolio/dashboard-demo-phone-data.png) | ![Live development dashboard, empty until the first approved observation](docs/images/portfolio/dashboard-live-empty-desktop.png) |
+| ![Public dashboard showing reference watershed geography and no published readings](public-dashboard/public/media/dashboard-today.webp) | ![QC Console record view with a sample location map, emulator test record](docs/images/portfolio/qc-console-record.png) |
 
-Demo screens use clearly labeled sample sites. The dashboard never falls back to demo data in production.
-
-## Engineering evidence
-
-| Check | Scope |
-| --- | --- |
-| 30 iOS unit tests and 3 UI workflow tests | Model and product contracts; first run to submission and correction revision, draft persistence across relaunch, large text |
-| 45 Firestore and 6 Storage security-rule tests | Role separation, immutable revisions, collector-only fields, active reviewer profiles |
-| 47 contract tests, 7 validation, 17 review lifecycle, 8 profile, 1 trigger | Validation rules, stale and competing decisions, audit events, display-name changes |
-| 17 publication tests | Approved-only transform, privacy allowlist, idempotent writes |
-| Dashboard visual QA | 4 viewports × demo and empty modes, map stability, no overflow, no console errors |
-| CodeQL | Swift, Kotlin, JavaScript/TypeScript, Python, Actions |
-
-Every pull request runs these on GitHub Actions. TestFlight builds come from a pinned tag and are refused if the tag has moved.
-
-## Scientific integrity and privacy
-
-- Submitted revisions are immutable; corrections add revisions.
-- Entered values and units are stored beside canonical values. Water temperature is the only required measurement; everything else waits for a documented decision from the research supervisor ([open questions](docs/SUPERVISOR_QUESTIONS.md)).
-- Validation findings inform the reviewer. They never silently change a reading or declare an environmental condition.
-- Public views exclude collector and reviewer identities, notes, private site labels and workflow IDs.
-- Secrets, local environment files and raw ArcGIS inventory stay out of Git.
-
-## Stack
-
-SwiftUI and SwiftData · Jetpack Compose (deferred) · Firebase Authentication, Firestore, Cloud Functions (Node 22) and App Hosting · Next.js and React · ArcGIS Maps SDK for JavaScript and ArcGIS Online hosted feature services · GitHub Actions, CodeQL and App Store Connect.
-
-## Run it locally
-
-Requirements: Node 22, Java 21 or newer (Firebase emulators), Xcode for iOS.
-
-```bash
-bash scripts/dev.sh doctor       # check the toolchain
-npm ci                           # root tools and Firebase emulator suite
-bash scripts/dev.sh contracts    # contract, publication and provisioning tests
-bash scripts/dev.sh emulators    # security rules, validation, review and profile suites
-bash scripts/dev.sh web-checks   # dashboard tests and builds, QC typecheck and build
-bash scripts/dev.sh ios-ui       # iOS UI workflow against local emulators
-```
-
-All automated identities and data live in the local Firebase emulators. The QC Console and dashboard runbooks are in [`docs/`](docs/README.md).
+Neither image is a published reading. Image sources are listed in [image provenance](docs/images/portfolio/README.md) and the [dashboard README](public-dashboard/README.md).
 
 ## Repository map
 
 | Path | Contents |
 | --- | --- |
-| [`Phone App/iPhone App`](Phone%20App/iPhone%20App/PAWatershedWatch) | SwiftUI field app |
-| [`Phone App/Android App`](Phone%20App/Android%20App) | Jetpack Compose app (deferred) |
-| [`firebase`](firebase), [`functions`](functions), [`validation`](validation) | Security rules, Cloud Functions, validation engine |
-| [`web`](web) | QC Console |
-| [`publication`](publication) | Approved-only ArcGIS publisher |
-| [`public-dashboard`](public-dashboard) | Public dashboard |
-| [`config`](config), [`tests`](tests) | Versioned contracts and test suites |
+| [`Phone App/iPhone App/PAWatershedWatch`](Phone%20App/iPhone%20App/PAWatershedWatch) | SwiftUI field app with unit and UI tests (Xcode) |
+| [`Phone App/Android App`](Phone%20App/Android%20App) | Kotlin and Jetpack Compose field app (Gradle, Android Studio) |
+| [`firebase`](firebase) | Firestore and Storage security rules, Firestore indexes |
+| [`functions`](functions) | Cloud Functions entry point (`index.mjs`) |
+| [`validation`](validation), [`profile`](profile) | Server validation engine; profile, access, discussion and site coordinate logic |
+| [`web`](web) | Private QC Console for reviewers and administrators |
+| [`publication`](publication) | Server-side, approved-only ArcGIS publisher |
+| [`public-dashboard`](public-dashboard) | Public website and dashboard |
+| [`config`](config) | Versioned contracts: collection protocol, measurement catalog, validation rules, workflow states, publication schema, brand tokens |
+| [`tests`](tests) | Contract, rules, validation, review, publication, profile and brand tests |
+| [`brand`](brand) | Watershed Watch logo kit and motion sources |
+| [`scripts`](scripts) | `dev.sh` command wrapper plus provisioning, verification and seeding tools |
+| [`.github/workflows`](.github/workflows) | CI, CodeQL, dashboard visual QA and TestFlight release workflows |
+| [`docs`](docs/README.md) | Architecture, runbooks, design system, roadmap and dated records |
+| [`project-control`](project-control) | Release gates, test matrix and evidence index |
+| [`submission`](submission) | Curated semester hand-in material and the archived brand package |
 
-## Project timeline
+## Run the checks
 
-This is a Fall 2026 research engineering project. The semester plan budgets 15 weeks at 20 hours per week, a **300-hour planning target**, not a record of completed time; see the [weekly plan](project-control/SEMESTER_WORK_LOG.md). Upcoming work: physical-device and reviewer acceptance, the first authorized non-test publication, then Android. See the [roadmap](docs/ROADMAP.md).
+Requirements: Node 22. Java 21 or newer for the Firebase emulators. macOS with Xcode for iOS. The Android SDK for Android.
+
+```bash
+npm ci                           # root tools and the Firebase emulator suite
+bash scripts/dev.sh doctor       # repository and toolchain identity (calls xcodebuild, so macOS)
+bash scripts/dev.sh contracts    # contract, publication and provisioning privacy tests
+bash scripts/dev.sh emulators    # rules, validation, review, trigger and profile suites
+bash scripts/dev.sh web-checks   # dashboard tests, typechecks and builds for both websites
+bash scripts/dev.sh android      # Android unit tests, lint and debug build
+bash scripts/dev.sh ios          # iOS simulator tests
+bash scripts/dev.sh ios-ui       # iOS UI workflow against local emulators
+```
+
+`web-checks` expects `npm ci` to have been run in `web/` and `public-dashboard/` first. All automated identities and data live in the local Firebase emulators. To preview the public site, run `npm run dev -- -p 3007` in `public-dashboard/` and open `http://localhost:3007/`.
+
+## Privacy
+
+- Public views exclude collector and reviewer identities, notes, private site labels and workflow IDs.
+- Secrets, local environment files, build outputs and raw ArcGIS inventory stay out of Git. The tracked `.env.central-pa-watershed-dev` holds only non-secret deployment settings, and the native apps' Firebase client configuration files are tracked on purpose.
+- Field photographs on the website have their metadata stripped, and their captions never name a site, landowner or exact place.
+
+## Documentation
+
+- [Documentation index](docs/README.md), with current and historical documents marked
+- [Architecture](docs/ARCHITECTURE.md) and [publication contract](docs/PHASE12_ARCGIS_PUBLICATION.md)
+- [Public website](docs/website/WEBSITE.md) and [field photographs](docs/website/PHOTO_ASSETS.md)
+- [Design system](docs/DESIGN_SYSTEM.md)
+- [QC Console runbook](docs/QC_CONSOLE_RUNBOOK.md) and [reviewer guide](docs/QC_REVIEWER_GUIDE.md)
+- [Engineering cockpit](docs/ENGINEERING_COCKPIT.md) and [agent instructions](AGENTS.md)
+- [Release gates](project-control/RELEASE_GATES.md) and [roadmap](docs/ROADMAP.md)
+- [Supervisor question register](docs/SUPERVISOR_QUESTIONS.md)
+- [Repository audit, 2026-11-28](docs/REPO_AUDIT_2026-11-28.md)
+
+## Stack
+
+SwiftUI and SwiftData. Kotlin and Jetpack Compose. Firebase Authentication, Firestore, Cloud Functions (Node 22) and App Hosting. Next.js and React. ArcGIS Maps SDK for JavaScript, Calcite and ArcGIS Online hosted feature services. GitHub Actions and CodeQL.
 
 ## License
 
