@@ -33,8 +33,21 @@ android {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
 
+    // Play upload key: supplied only through the environment at build time (never committed).
+    val uploadKeystore = System.getenv("WW_UPLOAD_KEYSTORE")
+    signingConfigs {
+        if (uploadKeystore != null) {
+            create("upload") {
+                storeFile = file(uploadKeystore)
+                storePassword = System.getenv("WW_UPLOAD_PASSWORD")
+                keyAlias = "upload"
+                keyPassword = System.getenv("WW_UPLOAD_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (uploadKeystore != null) signingConfig = signingConfigs.getByName("upload")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
