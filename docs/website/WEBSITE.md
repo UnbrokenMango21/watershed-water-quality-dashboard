@@ -56,7 +56,7 @@ Production monitoring URLs are pinned in `lib/data/productionResources.ts`, not 
 
 ## Photographs and images
 
-- Field photographs are real photographs from the research program's field work, used with the project owner's approval of 2026-11-28. The derivatives, sizes and captions are listed in [PHOTO_ASSETS.md](PHOTO_ASSETS.md), and their alt text and captions are in `lib/site/photos.ts`. Exports strip EXIF and location metadata. A container check of the WebP files on 2026-11-28 found no EXIF or XMP chunks. Captions never name a site, landowner or exact place.
+- Field photographs are real photographs from the research program's field work, used with the project owner's approval of 2026-11-28. The derivatives, sizes and captions are listed in [PHOTO_ASSETS.md](PHOTO_ASSETS.md), and their alt text and captions are in `lib/site/photos.ts`. Exports strip EXIF and location metadata. A container check of the 47 WebP files on 2026-11-28 found no EXIF, XMP or ICC chunks. Captions never name a site, landowner or exact place.
 - Files: `public/media/field/<stem>-<width>.avif` and `.webp` at 640, 1080 and 1600 px; the two hero photos also at 2400 px.
 - Interface images in `public/media/interface/` are app and console screenshots with test data and are captioned as such. `public/media/dashboard-today*.webp` are captures of the dashboard against the empty public views. Their sources are listed in the [package README](../../public-dashboard/README.md).
 - No generated imagery is used anywhere on the site.
