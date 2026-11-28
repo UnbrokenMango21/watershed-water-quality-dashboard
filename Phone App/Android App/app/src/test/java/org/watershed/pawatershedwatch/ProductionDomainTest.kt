@@ -28,8 +28,15 @@ class ProductionDomainTest {
         val submissionId = SubmissionId(input.getString("submissionId"))
         val revisionId = RevisionId(input.getString("revisionId"))
         val owner = input.getString("ownerUid")
+        val visual = input.getJSONObject("visualInspection")
+        val air = visual.getJSONObject("airTemperature")
         val draft = ObservationDraft(
-            weatherCondition = "Unknown", waterColor = "Unknown", flowCondition = "Unknown",
+            weatherCondition = visual.getString("weatherCondition"), waterClarity = visual.getString("waterClarity"),
+            flowCondition = visual.getString("flowCondition"), precipitation = visual.getString("precipitation"),
+            riparianBuffer = visual.getString("riparianBuffer"),
+            airTemperature = formatEntry(air.getDouble("enteredValue")),
+            airTemperatureUnitId = if (air.getString("enteredUnit") == "F") Units.Fahrenheit.id else Units.Celsius.id,
+            organization = visual.getString("collectorOrganization"),
             submissionId = submissionId,
             eventId = EventId(input.getString("eventId")),
             revisionId = revisionId,
@@ -51,14 +58,14 @@ class ProductionDomainTest {
                 MeasurementKind.Ph to "7.2",
                 MeasurementKind.DissolvedOxygen to "9",
                 MeasurementKind.Conductivity to "0.35",
-                MeasurementKind.Orp to "-0.1224",
+                MeasurementKind.Tds to "0.21",
             ),
             unitIds = mapOf(
                 MeasurementKind.Temperature to Units.Fahrenheit.id,
                 MeasurementKind.Ph to Units.Ph.id,
                 MeasurementKind.DissolvedOxygen to Units.MgO2L.id,
                 MeasurementKind.Conductivity to Units.MsCm.id,
-                MeasurementKind.Orp to Units.V.id,
+                MeasurementKind.Tds to Units.GL.id,
             ),
             notes = input.getString("fieldNotes"),
             attachments = listOf(
@@ -87,8 +94,8 @@ class ProductionDomainTest {
         )
         assertEquals(expected.getJSONArray("attachments").toValue(), snapshot.attachments.map { FirestoreObservationMapper.attachment(snapshot, it, path).normalized() })
         // New revisions are recorded under the current contract, and the golden case pins it.
-        assertEquals("0.2.0", snapshot.schemaVersion)
-        assertEquals("0.2.0", expected.getJSONObject("revision").getString("schema_version"))
+        assertEquals("0.3.0", snapshot.schemaVersion)
+        assertEquals("0.3.0", expected.getJSONObject("revision").getString("schema_version"))
     }
 
     @Test
@@ -144,10 +151,13 @@ class ProductionDomainTest {
             rows[0].copy(analysisStage = "FIELD", analysisMethod = "Calibrated meter", analysisInstrument = "YSI ProDSS", analyzedAt = 2_000),
             rows[1].copy(analysisStage = "LAB", analysisMethod = "EPA 353.2", analysisInstrument = "Penn State AASL", analyzedAt = labAt),
         )
-        val current = revision.copy(schemaVersion = "0.2.0").snapshot(persisted)
+        val current = revision.copy(schemaVersion = "0.2.0", weatherCondition = "Overcast", waterColor = "Light Brown", flowCondition = "Moderate").snapshot(persisted)
         val currentRevision = FirestoreObservationMapper.revision(current, "SUBMITTED")
         assertEquals("0.2.0", currentRevision["schema_version"])
         assertTrue("0.2.0 revisions carry the collection stage", currentRevision.containsKey("collection_stage"))
+        // A revision queued by an installed 0.2.0 build replays its own vocabulary and never gains 0.3.0 keys.
+        assertEquals(listOf("Overcast", "Light Brown", "Moderate"), listOf(currentRevision["weather_condition"], currentRevision["water_color"], currentRevision["flow_condition"]))
+        V030_REVISION_KEYS.forEach { key -> assertTrue("$key is a 0.3.0 field", key !in currentRevision) }
         val byCode = current.measurements.associate { it.parameterCode to FirestoreObservationMapper.measurement(current, it) }
         assertEquals("FIELD", byCode.getValue("PH")["analysis_stage"])
         assertEquals(Timestamp(java.util.Date(2_000)), byCode.getValue("PH")["analyzed_at"])
@@ -175,7 +185,73 @@ class ProductionDomainTest {
     @Test
     fun correctionDraftsAreRecordedUnderTheCurrentContract() {
         val correction = validDraft().copy(revisionNo = 2, isCorrection = true, revisionNote = "Checked export")
-        assertEquals("0.2.0", correction.toCanonicalSnapshot("owner-a", "1.0.0").schemaVersion)
+        assertEquals("0.3.0", correction.toCanonicalSnapshot("owner-a", "1.0.0").schemaVersion)
+    }
+
+    @Test
+    fun visualInspectionUsesTheSupervisorVocabulariesAndNeverTranslatesOlderChoices() {
+        val draft = validDraft()
+        assertTrue(draft.visualObservationsComplete)
+        listOf(
+            draft.copy(weatherCondition = "Clear"), draft.copy(flowCondition = "Moderate"),
+            draft.copy(waterClarity = ""), draft.copy(precipitation = ""), draft.copy(weatherCondition = "Windy"),
+        ).forEach { incomplete ->
+            assertTrue(!incomplete.visualObservationsComplete)
+            val error = assertThrows(IllegalArgumentException::class.java) { incomplete.toCanonicalSnapshot("owner-a", "1.0.0") }
+            assertEquals(VISUAL_OBSERVATIONS_REQUIRED, error.message)
+        }
+        // Water Color from an earlier build is kept locally but never required or written under 0.3.0.
+        val revision = FirestoreObservationMapper.revision(draft.copy(waterColor = "Light Brown").toCanonicalSnapshot("owner-a", "1.0.0"), "SUBMITTED")
+        assertTrue(revision.containsKey("water_color"))
+        assertNull(revision["water_color"])
+        assertEquals(listOf("Unknown", "Unknown", "Unknown", "Unknown"), listOf("weather_condition", "water_clarity", "flow_condition", "precipitation").map(revision::get))
+        assertEquals(
+            listOf("Sunny/Clear", "Partly Cloudy", "Cloudy", "Light Rain", "Heavy Rain", "Snow", "Unknown"),
+            FieldObservationVocabulary.weather,
+        )
+    }
+
+    @Test
+    fun optionalSiteContextIsNullWhenBlankAndValidatedWhenPresent() {
+        val blank = FirestoreObservationMapper.revision(validDraft().toCanonicalSnapshot("owner-a", "1.0.0"), "SUBMITTED")
+        V030_REVISION_KEYS.forEach { key -> assertTrue("$key is written", blank.containsKey(key)) }
+        listOf("riparian_buffer", "air_temp_entered_value", "air_temp_entered_unit", "air_temp_c", "collector_organization").forEach { key ->
+            assertNull("$key stays null when not recorded", blank[key])
+        }
+        val celsius = validDraft().copy(airTemperature = "-12.5", organization = "  Example Watershed Association  ", riparianBuffer = "Poor (<25%)")
+            .toCanonicalSnapshot("owner-a", "1.0.0")
+        assertEquals(-12.5, celsius.airTempC!!, 0.0)
+        assertEquals("C", celsius.airTemperatureEnteredUnit)
+        assertEquals("Example Watershed Association", celsius.collectorOrganization)
+        assertEquals("Poor (<25%)", celsius.riparianBuffer)
+        val fahrenheit = validDraft().copy(airTemperature = "59", airTemperatureUnitId = Units.Fahrenheit.id).toCanonicalSnapshot("owner-a", "1.0.0")
+        assertEquals(15.0, fahrenheit.airTempC!!, 1e-9)
+        assertEquals(59.0, fahrenheit.airTemperatureEnteredValue!!, 0.0)
+        assertEquals("F", fahrenheit.airTemperatureEnteredUnit)
+        listOf(
+            validDraft().copy(airTemperature = "51"),
+            validDraft().copy(airTemperature = "warm"),
+            validDraft().copy(airTemperature = "130", airTemperatureUnitId = Units.Fahrenheit.id),
+            validDraft().copy(riparianBuffer = "Mostly trees"),
+            validDraft().copy(organization = "x".repeat(COLLECTOR_ORGANIZATION_MAX + 1)),
+        ).forEach { invalid ->
+            assertNotNull(invalid.siteContextProblem)
+            assertThrows(IllegalArgumentException::class.java) { invalid.toCanonicalSnapshot("owner-a", "1.0.0") }
+        }
+        assertNull(validDraft().copy(airTemperature = "-45").siteContextProblem)
+    }
+
+    @Test
+    fun orpIsNotOfferedForNewObservationsButAnEarlierReadingCarriesForwardInACorrection() {
+        val draft = validDraft()
+        assertTrue(MeasurementKind.Orp !in draft.optionalMeasurements)
+        val typed = draft.copy(values = draft.values + (MeasurementKind.Orp to "-.5"))
+        assertTrue("an existing value stays visible so it can be cleared", MeasurementKind.Orp in typed.optionalMeasurements)
+        assertNotNull(typed.measurementProblem(MeasurementKind.Orp))
+        assertThrows(IllegalArgumentException::class.java) { typed.toCanonicalSnapshot("owner-a", "1.0.0") }
+        val correction = typed.copy(revisionNo = 2, isCorrection = true, revisionNote = "Checked export")
+        assertNull(correction.measurementProblem(MeasurementKind.Orp))
+        assertEquals(-0.5, correction.toCanonicalSnapshot("owner-a", "1.0.0").measurements.first { it.parameterCode == "ORP_MV" }.value, 0.0)
     }
 
     @Test
@@ -235,13 +311,14 @@ class ProductionDomainTest {
     }
 
     @Test
-    fun numericBoundaryDistinguishesBlankZeroLocaleAndNegativeOrp() {
+    fun numericBoundaryDistinguishesBlankZeroLocaleAndNegativeOrpInACorrection() {
         val valid = validDraft()
         // pH is optional: blanking it is skipped, not rejected.
         val blankPh = valid.copy(values = valid.values + (MeasurementKind.Ph to "")).toCanonicalSnapshot("owner-a", "1.0.0")
         assertTrue(blankPh.measurements.none { it.parameterCode == "PH" })
         val snapshot = valid.copy(
             values = valid.values + (MeasurementKind.Ph to "0") + (MeasurementKind.Orp to "-.5"),
+            revisionNo = 2, isCorrection = true, revisionNote = "Checked export",
         ).toCanonicalSnapshot("owner-a", "1.0.0")
         assertEquals(0.0, snapshot.measurements.first { it.parameterCode == "PH" }.value, 0.0)
         assertEquals(-0.5, snapshot.measurements.first { it.parameterCode == "ORP_MV" }.value, 0.0)
@@ -257,7 +334,7 @@ class ProductionDomainTest {
     fun labProfileAcceptsTemperatureOnlySubmissionAndStillCarriesOptionalResults() {
         val labDraft = ObservationDraft(
             ownerUid = "owner-a", siteId = "SITE-1", collector = "Collector",
-            weatherCondition = "Unknown", waterColor = "Unknown", flowCondition = "Unknown", latitude = 40.0, longitude = -77.0,
+            weatherCondition = "Unknown", waterClarity = "Unknown", flowCondition = "Unknown", precipitation = "Unknown", latitude = 40.0, longitude = -77.0,
             accuracyMeters = 5.0, gpsState = GpsState.Good, testType = TestType.PennStateLab,
             method = "Grab sample", instrument = "Penn State Agricultural Analytical Services Laboratory",
             values = mapOf(MeasurementKind.Temperature to "18"), collectedAt = System.currentTimeMillis() - TWO_DAYS,
@@ -280,7 +357,7 @@ class ProductionDomainTest {
         TestType.entries.forEach { type ->
             val draft = ObservationDraft(
                 ownerUid = "owner-a", siteId = "SITE-1", collector = "Collector",
-            weatherCondition = "Unknown", waterColor = "Unknown", flowCondition = "Unknown", latitude = 40.0, longitude = -77.0,
+            weatherCondition = "Unknown", waterClarity = "Unknown", flowCondition = "Unknown", precipitation = "Unknown", latitude = 40.0, longitude = -77.0,
                 accuracyMeters = 5.0, gpsState = GpsState.Good, testType = type,
                 testTypeOther = if (type == TestType.Other) "Custom protocol" else "",
                 method = "Method", instrument = "Instrument",
@@ -296,7 +373,7 @@ class ProductionDomainTest {
     fun optionalMeasurementsAreValidatedWhenPresentButNeverBlockWhenBlank() {
         val base = ObservationDraft(
             ownerUid = "owner-a", siteId = "SITE-1", collector = "Collector",
-            weatherCondition = "Unknown", waterColor = "Unknown", flowCondition = "Unknown", latitude = 40.0, longitude = -77.0,
+            weatherCondition = "Unknown", waterClarity = "Unknown", flowCondition = "Unknown", precipitation = "Unknown", latitude = 40.0, longitude = -77.0,
             accuracyMeters = 5.0, gpsState = GpsState.Good, testType = TestType.FieldInstrument,
             method = "Method", instrument = "Instrument",
             values = mapOf(MeasurementKind.Temperature to "20"),
@@ -329,7 +406,7 @@ class ProductionDomainTest {
         assertTrue(snapshot.measurements.isEmpty())
         assertEquals("In-situ / Field Instrument", snapshot.methodName)
         assertNull(FirestoreObservationMapper.revision(snapshot, "DRAFT")["instrument_name"])
-        assertThrows(IllegalArgumentException::class.java) { draft.copy(waterColor = "").toCanonicalSnapshot("owner-a", "1.0.0") }
+        assertThrows(IllegalArgumentException::class.java) { draft.copy(waterClarity = "").toCanonicalSnapshot("owner-a", "1.0.0") }
     }
 
     @Test
@@ -518,7 +595,7 @@ class ProductionDomainTest {
 
     private fun validDraft() = ObservationDraft(
         ownerUid = "owner-a", siteId = "SITE-1", collector = "Collector",
-            weatherCondition = "Unknown", waterColor = "Unknown", flowCondition = "Unknown", latitude = 40.0, longitude = -77.0,
+            weatherCondition = "Unknown", waterClarity = "Unknown", flowCondition = "Unknown", precipitation = "Unknown", latitude = 40.0, longitude = -77.0,
         accuracyMeters = 5.0, gpsState = GpsState.Good, testType = TestType.FieldInstrument,
         method = "Meter", instrument = "Instrument",
         values = mapOf(
@@ -527,6 +604,10 @@ class ProductionDomainTest {
         ),
     )
 }
+
+private val V030_REVISION_KEYS = listOf(
+    "water_clarity", "precipitation", "riparian_buffer", "air_temp_entered_value", "air_temp_entered_unit", "air_temp_c", "collector_organization",
+)
 
 private fun Map<String, Any?>.normalized(): Map<String, Any?> = mapValues { (_, value) -> value.normalized() }
 private fun Any?.normalized(): Any? = when (this) {

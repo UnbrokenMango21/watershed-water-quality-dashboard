@@ -112,7 +112,7 @@ fun VisitDetailsScreen(model: AppViewModel, onBack: () -> Unit, onNext: () -> Un
 
     Scaffold(
         topBar = { FieldTopBar("Visit Details", onBack) },
-        bottomBar = { WorkflowFooter(2, "Test and Method", canContinue) { focus.clearFocus(); model.setStep(3); onNext() } },
+        bottomBar = { WorkflowFooter(2, "Instruments/Methods", canContinue) { focus.clearFocus(); model.setStep(3); onNext() } },
     ) { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 16.dp),
@@ -224,9 +224,10 @@ fun TestMethodScreen(model: AppViewModel, onBack: () -> Unit, onNext: () -> Unit
     val draft = model.draft ?: return
     val focus = LocalFocusManager.current
     val canContinue = draft.testType != null &&
-        (draft.testType != TestType.Other || draft.testTypeOther.isNotBlank())
+        (draft.testType != TestType.Other || draft.testTypeOther.isNotBlank()) &&
+        draft.organizationProblem == null
     Scaffold(
-        topBar = { FieldTopBar("Test and Method", onBack) },
+        topBar = { FieldTopBar("Instruments/Methods", onBack) },
         bottomBar = { WorkflowFooter(3, "Enter Measurements", canContinue) { focus.clearFocus(); model.setStep(4); onNext() } },
     ) { padding ->
         Column(
@@ -263,6 +264,19 @@ fun TestMethodScreen(model: AppViewModel, onBack: () -> Unit, onNext: () -> Unit
                     )
                 }
             }
+            // Optional, private to reviewers (schema 0.3.0 collector_organization; never published).
+            OutlinedTextField(
+                value = draft.organization,
+                onValueChange = { value -> model.updateDraft { it.copy(organization = value) } },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Organization or university (optional)") },
+                supportingText = { Text(draft.organizationProblem ?: "If you are part of an organization or university, please list that here.") },
+                isError = draft.organizationProblem != null,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                shape = RoundedCornerShape(16.dp),
+            )
             Spacer(Modifier.height(120.dp))
         }
     }
@@ -274,7 +288,7 @@ fun MeasurementsScreen(model: AppViewModel, onBack: () -> Unit, onNext: () -> Un
     val required = draft.requiredMeasurements
     val optional = draft.optionalMeasurements
     val invalid = draft.values.any { (kind, value) -> measurementError(kind, value, draft.selectedUnit(kind)) != null }
-    val canContinue = draft.visualObservationsComplete && !invalid
+    val canContinue = draft.visualObservationsComplete && !invalid && draft.observationContextProblem == null
     val ordered = remember(required, optional) { required + optional }
     val focusChain = rememberMeasurementFocusChain(ordered)
     val listState = rememberLazyListState()
@@ -314,11 +328,16 @@ fun MeasurementsScreen(model: AppViewModel, onBack: () -> Unit, onNext: () -> Un
             item(key = MeasurementListKeys.OBSERVATIONS) {
                 FieldSurface {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        FieldLabel("Site observations", required = true, style = MaterialTheme.typography.titleMedium)
+                        FieldLabel("Visual inspection", required = true, style = MaterialTheme.typography.titleMedium)
                         Text("Choose Unknown for a condition that was not observed.", style = MaterialTheme.typography.bodySmall)
                         ObservationChoice("Weather Conditions", draft.weatherCondition, FieldObservationVocabulary.weather) { value -> model.updateDraft { it.copy(weatherCondition = value) } }
-                        ObservationChoice("Water Color", draft.waterColor, FieldObservationVocabulary.waterColor) { value -> model.updateDraft { it.copy(waterColor = value) } }
+                        ObservationChoice("Water Clarity", draft.waterClarity, FieldObservationVocabulary.waterClarity) { value -> model.updateDraft { it.copy(waterClarity = value) } }
                         ObservationChoice("Flow Condition", draft.flowCondition, FieldObservationVocabulary.flow) { value -> model.updateDraft { it.copy(flowCondition = value) } }
+                        ObservationChoice("Precipitation", draft.precipitation, FieldObservationVocabulary.precipitation) { value -> model.updateDraft { it.copy(precipitation = value) } }
+                        HorizontalDivider()
+                        Text("Optional", style = MaterialTheme.typography.titleSmall)
+                        ObservationChoice("Riparian Buffer", draft.riparianBuffer, FieldObservationVocabulary.riparianBuffer, blankLabel = "Not recorded") { value -> model.updateDraft { it.copy(riparianBuffer = value) } }
+                        AirTemperatureField(draft) { value, unitId -> model.updateDraft { it.copy(airTemperature = value, airTemperatureUnitId = unitId) } }
                     }
                 }
             }
@@ -395,13 +414,48 @@ internal fun measurementItemIndex(kind: MeasurementKind, required: List<Measurem
     return MeasurementListKeys.ordered(required, optional).indexOf(key).takeIf { it >= 0 }
 }
 
+/**
+ * A required choice shows "Choose…" until one is made. An optional one ([blankLabel] set) also offers
+ * that label to clear it, so "not recorded" stays blank rather than becoming a value.
+ */
 @Composable
-private fun ObservationChoice(label: String, value: String, choices: List<String>, onChange: (String) -> Unit) {
+private fun ObservationChoice(label: String, value: String, choices: List<String>, blankLabel: String? = null, onChange: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text("$label: ${value.ifBlank { "Choose…" }}") }
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text("$label: ${value.ifBlank { blankLabel ?: "Choose…" }}") }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            if (blankLabel != null) DropdownMenuItem(text = { Text(blankLabel) }, onClick = { onChange(""); expanded = false })
             choices.forEach { choice -> DropdownMenuItem(text = { Text(choice) }, onClick = { onChange(choice); expanded = false }) }
+        }
+    }
+}
+
+/** Optional air temperature, entered in °C or °F and kept exactly as typed (schema 0.3.0). */
+@Composable
+private fun AirTemperatureField(draft: ObservationDraft, onChange: (String, String) -> Unit) {
+    val focus = LocalFocusManager.current
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedTextField(
+            value = draft.airTemperature,
+            onValueChange = { value -> onChange(value, draft.airTemperatureUnit.id) },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Air temperature (${draft.airTemperatureUnit.inlineSymbol})") },
+            supportingText = { Text(draft.airTemperatureProblem ?: "Leave blank if not measured.") },
+            isError = draft.airTemperatureProblem != null,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+            shape = RoundedCornerShape(16.dp),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(Units.Celsius, Units.Fahrenheit).forEach { unit ->
+                FilterChip(
+                    selected = draft.airTemperatureUnit == unit,
+                    onClick = { onChange(draft.airTemperature, unit.id) },
+                    label = { Text(unit.inlineSymbol) },
+                    modifier = Modifier.semantics { contentDescription = "Air temperature in ${unit.spokenName}" },
+                )
+            }
         }
     }
 }
@@ -417,13 +471,13 @@ fun NotesScreen(model: AppViewModel, onBack: () -> Unit, onNext: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            ScreenIntro("Step 5", "Add field context", "Record what a measurement alone cannot explain.")
+            ScreenIntro("Step 5", "Add field context", "Record what a measurement alone cannot explain. Note any recent disturbances (construction, logging, spills, floods) or restoration practices (plantings, bank stabilization, fencing) near the stream.")
             OutlinedTextField(
                 value = draft.notes,
                 onValueChange = { value -> model.updateDraft { it.copy(notes = value) } },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Field notes") },
-                placeholder = { Text("Weather, flow conditions, sample appearance, access notes…") },
+                placeholder = { Text("Sample appearance, odor, access notes, and any recent disturbances or restoration practices near the stream…") },
                 minLines = 5,
                 shape = RoundedCornerShape(16.dp),
             )
@@ -465,17 +519,21 @@ fun ReviewScreen(model: AppViewModel, onBack: () -> Unit, onFix: (ReviewIssue) -
                 KeyValueRow("Position", if (draft.latitude == null) "Not captured" else String.format(Locale.US, "%.5f, %.5f · ±%d m", draft.latitude, draft.longitude, draft.accuracyMeters?.toInt()))
                 KeyValueRow("Collector", draft.collector)
             }
-            // Required schema 0.2.0 observations, shown before submission like the iOS review.
-            ReviewSection("Site observations") {
+            // Required schema 0.3.0 visual inspection, shown before submission like the iOS review.
+            ReviewSection("Visual inspection") {
                 KeyValueRow("Weather Conditions", draft.weatherCondition.ifBlank { "Not selected" })
-                KeyValueRow("Water Color", draft.waterColor.ifBlank { "Not selected" })
+                KeyValueRow("Water Clarity", draft.waterClarity.ifBlank { "Not selected" })
                 KeyValueRow("Flow Condition", draft.flowCondition.ifBlank { "Not selected" })
+                KeyValueRow("Precipitation", draft.precipitation.ifBlank { "Not selected" })
+                KeyValueRow("Riparian Buffer", draft.riparianBuffer.ifBlank { "Not recorded" })
+                KeyValueRow("Air temperature", draft.airTemperature.trim().ifBlank { null }?.let { "$it ${draft.airTemperatureUnit.inlineSymbol}" } ?: "Not recorded")
                 if (draft.labResultsPending) KeyValueRow("Laboratory", "Results pending")
             }
-            ReviewSection("Test and method") {
+            ReviewSection("Instruments/Methods") {
                 KeyValueRow("Test type", draft.testType?.label ?: "Not selected")
                 KeyValueRow("Method", draft.canonicalMethod)
                 if (draft.testType != TestType.Other && draft.instrument.isNotBlank()) KeyValueRow("Instrument or lab", draft.instrument)
+                KeyValueRow("Organization", draft.organization.trim().ifBlank { "None" })
             }
             ReviewSection("Measurements") {
                 MeasurementKind.entries.forEach { kind ->

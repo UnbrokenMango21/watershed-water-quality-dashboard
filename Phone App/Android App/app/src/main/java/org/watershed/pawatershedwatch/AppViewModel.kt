@@ -559,7 +559,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             if (current.latitude == 0.0 && current.longitude == 0.0) issue("Capture a valid GPS location", WorkflowStep.VisitDetails)
             if (current.testType == null) issue("Choose a test type", WorkflowStep.TestMethod)
             if (current.testType == TestType.Other && current.testTypeOther.isBlank()) issue("Describe the other test type", WorkflowStep.TestMethod)
-            if (!current.visualObservationsComplete) issue("Choose weather, water color, and flow condition. Unknown is allowed.", WorkflowStep.Measurements)
+            if (!current.visualObservationsComplete) issue(VISUAL_OBSERVATIONS_REQUIRED, WorkflowStep.Measurements)
+            current.organizationProblem?.let { issue(it, WorkflowStep.TestMethod) }
+            current.observationContextProblem?.let { issue(it, WorkflowStep.Measurements) }
             if (current.labResultsPending) issue("Complete laboratory results before submitting for review", WorkflowStep.Measurements)
             current.requiredMeasurements.filterNot(current::isComplete).forEach { issue("Enter ${it.title}", WorkflowStep.Measurements, it) }
             MeasurementKind.entries.forEach { kind ->
@@ -611,7 +613,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val base = ObservationDraft(
             submissionId = SubmissionId(record.id), eventId = record.eventId, revisionId = nextRevision,
             revisionNo = record.revision + 1, ownerUid = owner.uid, siteId = record.site.id, collectedAt = record.collectedAt,
-            weatherCondition = record.weatherCondition, waterColor = record.waterColor, flowCondition = record.flowCondition,
+            // Only a choice whose label is in the current vocabulary carries over; older choices are
+            // never translated and must be chosen again (visualObservationsComplete).
+            weatherCondition = record.weatherCondition.takeIf { it in FieldObservationVocabulary.weather }.orEmpty(),
+            flowCondition = record.flowCondition.takeIf { it in FieldObservationVocabulary.flow }.orEmpty(),
+            waterClarity = record.waterClarity, precipitation = record.precipitation, riparianBuffer = record.riparianBuffer,
+            airTemperature = record.airTemperature, airTemperatureUnitId = record.airTemperatureUnitId, organization = record.organization,
             collector = record.collector, latitude = record.latitude, longitude = record.longitude, accuracyMeters = record.accuracyMeters,
             gpsState = when { record.accuracyMeters == null -> GpsState.Unavailable; record.accuracyMeters <= 20 -> GpsState.Good; else -> GpsState.Poor },
             testType = record.testType, method = record.method, instrument = record.instrument,

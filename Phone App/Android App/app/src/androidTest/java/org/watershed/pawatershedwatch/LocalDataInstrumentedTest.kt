@@ -138,7 +138,43 @@ class LocalDataInstrumentedTest {
         val record = repository.persistSubmission(ready, WorkflowState.Submitted, SyncState.Waiting, "Completed")
         assertEquals(pending.submissionId.value, record.id); assertTrue(record.measurements.isEmpty())
         assertNull(db.dao().revision("owner-a", ready.revisionId.value)?.tempC)
-        assertEquals("Unknown", record.waterColor)
+        assertEquals("Unknown", record.waterClarity)
+        assertEquals("Unknown", record.precipitation)
+    }
+
+    @Test
+    fun migrationFiveToSixKeepsEarlierRecordsAndAddsBlankSchemaThreeFields() {
+        val name = "schema-three-migration-${System.nanoTime()}"
+        migration.createDatabase(name, 5).apply {
+            execSQL("INSERT INTO revisions (revision_id, submission_id, event_id, revision_no, owner_uid, site_id, created_at, collected_at, submitted_at, collector, latitude, longitude, accuracy_m, test_type, test_type_other, method, instrument, notes, temp_entered_value, temp_entered_unit, temp_c, temp_f, workflow_state, revision_note, app_version, weather_condition, water_color, flow_condition, collection_stage, schema_version) VALUES ('r1','s1','e1',1,'owner-a','site1',1,2,3,'Collector',40.8,-77.8,4,'In-situ / Field Instrument',NULL,'Meter','',NULL,NULL,NULL,NULL,NULL,'Submitted','Original','1.0.0','Overcast','Light Brown','Moderate','READY_FOR_REVIEW','0.2.0')")
+            close()
+        }
+        migration.runMigrationsAndValidate(name, 6, true, WatershedDatabase.MIGRATION_5_6).use { migrated ->
+            migrated.query("SELECT weather_condition, water_color, flow_condition, schema_version, water_clarity, precipitation, riparian_buffer, air_temp_entered_value, air_temp_entered_unit, air_temp_c, collector_organization FROM revisions WHERE revision_id='r1'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                // A revision queued by a 0.2.0 build keeps its own observations and replays as 0.2.0.
+                assertEquals(listOf("Overcast", "Light Brown", "Moderate", "0.2.0"), (0..3).map(cursor::getString))
+                (4..10).forEach { column -> assertTrue("column $column should be NULL", cursor.isNull(column)) }
+            }
+        }
+        context.deleteDatabase(name)
+    }
+
+    @Test
+    fun visualInspectionAndOptionalContextSurviveDraftReopenAndSubmission() = runBlocking {
+        db.dao().putSites(listOf(CachedSiteEntity("SITE-1", "Test site", "Centre", "Spring Creek", 40.8, -77.8, true, 1)))
+        val draft = validDraft("owner-a").copy(
+            weatherCondition = "Light Rain", waterClarity = "Turbid/muddy", flowCondition = "High", precipitation = "Heavy",
+            riparianBuffer = "Fair (25-50%)", airTemperature = "41", airTemperatureUnitId = Units.Fahrenheit.id, organization = "Example University",
+        )
+        repository.saveDraft(draft)
+        assertEquals(draft, repository.loadDraft("owner-a"))
+        val record = repository.persistSubmission(draft, WorkflowState.Submitted, SyncState.Waiting, "Submitted")
+        assertEquals(listOf("Light Rain", "Turbid/muddy", "High", "Heavy", "Fair (25-50%)", "41", Units.Fahrenheit.id, "Example University"),
+            listOf(record.weatherCondition, record.waterClarity, record.flowCondition, record.precipitation, record.riparianBuffer, record.airTemperature, record.airTemperatureUnitId, record.organization))
+        val revision = requireNotNull(db.dao().revision("owner-a", draft.revisionId.value))
+        assertEquals("0.3.0", revision.schemaVersion)
+        assertEquals(5.0, revision.airTempC!!, 1e-9)
     }
 
     @Test
@@ -198,7 +234,7 @@ class LocalDataInstrumentedTest {
     }
 
     private fun validDraft(owner: String) = ObservationDraft(
-        weatherCondition = "Unknown", waterColor = "Unknown", flowCondition = "Unknown",
+        weatherCondition = "Unknown", waterClarity = "Unknown", flowCondition = "Unknown", precipitation = "Unknown",
         ownerUid = owner, siteId = "SITE-1", collector = "Maya Chen", latitude = 40.7934, longitude = -77.86,
         accuracyMeters = 4.2, gpsState = GpsState.Good, testType = TestType.FieldInstrument,
         method = "Calibrated multiparameter field meter", instrument = "YSI ProDSS · Unit 4412",

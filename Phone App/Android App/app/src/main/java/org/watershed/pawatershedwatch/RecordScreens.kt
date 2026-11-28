@@ -199,8 +199,21 @@ fun ObservationDetailScreen(model: AppViewModel, recordId: String, onBack: () ->
                 }
                 if (record.measurements.isEmpty()) Text("No measurements entered", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            DetailSection("Test and method") {
+            DetailSection("Visual inspection") {
+                // Shows only what this revision recorded, under the labels of its own contract.
+                listOf(
+                    "Weather Conditions" to record.weatherCondition, "Water Color" to record.waterColor,
+                    "Water Clarity" to record.waterClarity, "Flow Condition" to record.flowCondition,
+                    "Precipitation" to record.precipitation, "Riparian Buffer" to record.riparianBuffer,
+                    "Air temperature" to if (record.airTemperature.isBlank()) "" else "${record.airTemperature} ${(Units.byId(record.airTemperatureUnitId) ?: Units.Celsius).inlineSymbol}",
+                ).filter { it.second.isNotBlank() }.forEach { (label, value) -> KeyValueRow(label, value) }
+                if (listOf(record.weatherCondition, record.waterColor, record.waterClarity, record.flowCondition, record.precipitation).all(String::isBlank)) {
+                    Text("Not recorded", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            DetailSection("Instruments/Methods") {
                 KeyValueRow("Test type", record.testType.label)
+                if (record.organization.isNotBlank()) KeyValueRow("Organization", record.organization)
                 KeyValueRow("Method", record.method)
                 if (record.instrument.isNotBlank()) KeyValueRow("Instrument or lab", record.instrument)
                 if (record.testType in setOf(TestType.PennStateLab, TestType.ExternalLab, TestType.Mixed)) {

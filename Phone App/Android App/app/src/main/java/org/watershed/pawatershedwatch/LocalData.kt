@@ -52,6 +52,13 @@ data class DraftEntity(
     @ColumnInfo(name = "collection_stage", defaultValue = "'DRAFT'") val collectionStage: String = "DRAFT",
     @ColumnInfo(name = "field_collected_at") val fieldCollectedAt: Long? = null,
     @ColumnInfo(name = "lab_completed_at") val labCompletedAt: Long? = null,
+    // Schema 0.3.0 visual inspection and optional site context (Room v6). Blank means not chosen yet.
+    @ColumnInfo(name = "water_clarity", defaultValue = "''") val waterClarity: String = "",
+    @ColumnInfo(name = "precipitation", defaultValue = "''") val precipitation: String = "",
+    @ColumnInfo(name = "riparian_buffer", defaultValue = "''") val riparianBuffer: String = "",
+    @ColumnInfo(name = "air_temperature", defaultValue = "''") val airTemperature: String = "",
+    @ColumnInfo(name = "air_temperature_unit", defaultValue = "'celsius'") val airTemperatureUnitId: String = "celsius",
+    @ColumnInfo(name = "organization", defaultValue = "''") val organization: String = "",
 )
 
 @Entity(tableName = "observations", indices = [Index("owner_uid"), Index("sync_state")])
@@ -105,6 +112,14 @@ data class RevisionEntity(
     @ColumnInfo(name = "collection_stage", defaultValue = "'DRAFT'") val collectionStage: String = "DRAFT",
     // Rows that predate version 5 were queued by a 0.1.0 build and must replay under that contract.
     @ColumnInfo(name = "schema_version", defaultValue = "'0.1.0'") val schemaVersion: String,
+    // Schema 0.3.0 fields (Room v6). Null on rows recorded under an earlier contract.
+    @ColumnInfo(name = "water_clarity") val waterClarity: String? = null,
+    @ColumnInfo(name = "precipitation") val precipitation: String? = null,
+    @ColumnInfo(name = "riparian_buffer") val riparianBuffer: String? = null,
+    @ColumnInfo(name = "air_temp_entered_value") val airTempEnteredValue: Double? = null,
+    @ColumnInfo(name = "air_temp_entered_unit") val airTempEnteredUnit: String? = null,
+    @ColumnInfo(name = "air_temp_c") val airTempC: Double? = null,
+    @ColumnInfo(name = "collector_organization") val collectorOrganization: String? = null,
 )
 
 @Entity(tableName = "measurements", primaryKeys = ["revision_id", "kind"], indices = [Index("owner_uid")])
@@ -237,7 +252,7 @@ interface MobileDao {
 
 @Database(
     entities = [DraftEntity::class, ObservationEntity::class, RevisionEntity::class, LocalMeasurementEntity::class, LocalAttachmentEntity::class, CachedSiteEntity::class, SyncQueueEntity::class, ValidationFlagEntity::class],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class WatershedDatabase : RoomDatabase() {
@@ -298,9 +313,29 @@ abstract class WatershedDatabase : RoomDatabase() {
             }
         }
 
+        // Schema 0.3.0 columns only. Existing drafts and revisions keep every value; the new columns start
+        // blank/NULL, so an earlier record never gains an observation nobody made.
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE drafts ADD COLUMN water_clarity TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE drafts ADD COLUMN precipitation TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE drafts ADD COLUMN riparian_buffer TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE drafts ADD COLUMN air_temperature TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE drafts ADD COLUMN air_temperature_unit TEXT NOT NULL DEFAULT 'celsius'")
+                db.execSQL("ALTER TABLE drafts ADD COLUMN organization TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE revisions ADD COLUMN water_clarity TEXT")
+                db.execSQL("ALTER TABLE revisions ADD COLUMN precipitation TEXT")
+                db.execSQL("ALTER TABLE revisions ADD COLUMN riparian_buffer TEXT")
+                db.execSQL("ALTER TABLE revisions ADD COLUMN air_temp_entered_value REAL")
+                db.execSQL("ALTER TABLE revisions ADD COLUMN air_temp_entered_unit TEXT")
+                db.execSQL("ALTER TABLE revisions ADD COLUMN air_temp_c REAL")
+                db.execSQL("ALTER TABLE revisions ADD COLUMN collector_organization TEXT")
+            }
+        }
+
         fun open(context: Context): WatershedDatabase = try {
             Room.databaseBuilder(context, WatershedDatabase::class.java, "pa_watershed_watch.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
         } catch (error: Exception) {
             throw LocalStoreUnavailableException(error)
@@ -353,6 +388,11 @@ class RoomMobileRepository(private val db: WatershedDatabase) : DraftRepository,
             collector = current.collector,
             testType = TestType.entries.first { it.label == current.testType },
             weatherCondition = current.weatherCondition, waterColor = current.waterColor, flowCondition = current.flowCondition,
+            waterClarity = current.waterClarity.orEmpty(), precipitation = current.precipitation.orEmpty(),
+            riparianBuffer = current.riparianBuffer.orEmpty(),
+            airTemperature = current.airTempEnteredValue?.let(::formatEntry).orEmpty(),
+            airTemperatureUnitId = if (current.airTempEnteredUnit == "F") Units.Fahrenheit.id else Units.Celsius.id,
+            organization = current.collectorOrganization.orEmpty(),
             method = current.method,
             instrument = current.instrument,
             measurements = measurements,
@@ -432,6 +472,8 @@ private fun DraftEntity.toDomain(measurements: List<LocalMeasurementEntity>, att
     testType = testType?.let { name -> TestType.entries.firstOrNull { it.name == name } }, testTypeOther = testTypeOther,
     method = method, instrument = instrument, labResultsPending = labResultsPending,
     weatherCondition = weatherCondition, waterColor = waterColor, flowCondition = flowCondition,
+    waterClarity = waterClarity, precipitation = precipitation, riparianBuffer = riparianBuffer,
+    airTemperature = airTemperature, airTemperatureUnitId = airTemperatureUnitId, organization = organization,
     collectionStage = collectionStage.enumOr(CollectionStage.DRAFT), fieldCollectedAt = fieldCollectedAt, labCompletedAt = labCompletedAt,
     requestedAnalytes = requestedAnalytes.split(',').mapNotNull { name -> MeasurementKind.entries.firstOrNull { it.name == name } }.toSet(),
     values = measurements.associate { it.kind.enumOr(MeasurementKind.Temperature) to it.rawValue },
@@ -448,6 +490,7 @@ private fun ObservationDraft.toEntity() = DraftEntity(
     latitude, longitude, accuracyMeters, gpsState.name, testType?.name, testTypeOther, method, instrument, labResultsPending,
     requestedAnalytes.joinToString(",") { it.name }, notes, currentStep, isCorrection, sourceRecordId, baseRevision,
     correctionReason, revisionNote, lastSavedAt, weatherCondition, waterColor, flowCondition, collectionStage.name, fieldCollectedAt, labCompletedAt,
+    waterClarity, precipitation, riparianBuffer, airTemperature, airTemperatureUnitId, organization,
 )
 
 private fun ObservationDraft.localMeasurements() = values.map { (kind, raw) ->
@@ -487,6 +530,7 @@ private fun CanonicalObservationSnapshot.toEntity(workflow: WorkflowState, note:
     submittedAt, collectorDisplayName, latitude, longitude, gpsAccuracyM, testType, testTypeOther, methodName,
     instrumentName, fieldNotes, temperatureEnteredValue, temperatureEnteredUnit, tempC, tempF, workflow.name, note, appVersion,
     weatherCondition, waterColor, flowCondition, collectionStage, schemaVersion,
+    waterClarity, precipitation, riparianBuffer, airTemperatureEnteredValue, airTemperatureEnteredUnit, airTempC, collectorOrganization,
 )
 
 private fun CanonicalMeasurement.toEntity(snapshot: CanonicalObservationSnapshot) = LocalMeasurementEntity(

@@ -118,7 +118,7 @@ fun OnboardingScreen(revisit: Boolean, onDone: () -> Unit) {
             FieldSurface {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     OnboardingStep(1, Icons.Rounded.LocationOn, "Choose a site", "Select your monitoring site. The phone records the sampling time and position.")
-                    OnboardingStep(2, Icons.Rounded.Visibility, "Collect field observations", "Record weather, water color and flow. Unknown is an honest answer.")
+                    OnboardingStep(2, Icons.Rounded.Visibility, "Collect field observations", "Record weather, water clarity, flow and precipitation. Unknown is an honest answer.")
                     OnboardingStep(3, Icons.Rounded.WaterDrop, "Record measurements and notes", "Every number is optional. Leave a value blank if it was not measured; it is never stored as zero.")
                     OnboardingStep(4, Icons.Rounded.Science, "Complete lab analysis if needed", "Save the field collection, then reopen the same record to enter laboratory results with their method and analysis time.")
                     OnboardingStep(5, Icons.AutoMirrored.Rounded.FactCheck, "Submit for review", "Review the record and submit it yourself. Nothing is submitted automatically.")

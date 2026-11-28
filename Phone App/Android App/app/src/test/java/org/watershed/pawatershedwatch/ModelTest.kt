@@ -69,7 +69,8 @@ class ModelTest {
         types.forEach { type ->
             val draft = ObservationDraft(testType = type)
             assertTrue(draft.requiredMeasurements.isEmpty())
-            assertEquals(MeasurementKind.entries, draft.optionalMeasurements)
+            // ORP is retired for new observations (schema 0.3.0); every other kind stays available.
+            assertEquals(MeasurementKind.entries - MeasurementKind.Orp, draft.optionalMeasurements)
         }
 
         val temperatureOnly = ObservationDraft(testType = TestType.FieldInstrument, values = mapOf(MeasurementKind.Temperature to "18"))

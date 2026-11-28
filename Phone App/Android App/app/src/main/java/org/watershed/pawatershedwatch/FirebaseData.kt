@@ -325,6 +325,9 @@ internal fun RevisionEntity.snapshot(measurements: List<LocalMeasurementEntity>)
         SubmissionId(submissionId), EventId(eventId), RevisionId(revisionId), revisionNo, ownerUid, SiteId(siteId), createdAt,
         collectedAt, submittedAt, latitude, longitude, accuracyM, collector, testType, testTypeOther, method, instrument, notes,
         tempEnteredValue, tempEnteredUnit, tempC, tempF, canonicalMeasurements, emptyList(), appVersion, revisionNo > 1,
-        weatherCondition, waterColor, flowCondition, collectionStage, schemaVersion,
+        weatherCondition, waterColor, flowCondition, collectionStage,
+        waterClarity = waterClarity, precipitation = precipitation, riparianBuffer = riparianBuffer,
+        airTemperatureEnteredValue = airTempEnteredValue, airTemperatureEnteredUnit = airTempEnteredUnit, airTempC = airTempC,
+        collectorOrganization = collectorOrganization, schemaVersion = schemaVersion,
     )
 }

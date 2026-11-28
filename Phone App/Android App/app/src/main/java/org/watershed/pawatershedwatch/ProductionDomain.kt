@@ -133,6 +133,14 @@ data class CanonicalObservationSnapshot(
     val waterColor: String = "",
     val flowCondition: String = "",
     val collectionStage: String = "READY_FOR_REVIEW",
+    /** Schema 0.3.0 visual inspection and optional site context; null when not recorded. */
+    val waterClarity: String? = null,
+    val precipitation: String? = null,
+    val riparianBuffer: String? = null,
+    val airTemperatureEnteredValue: Double? = null,
+    val airTemperatureEnteredUnit: String? = null,
+    val airTempC: Double? = null,
+    val collectorOrganization: String? = null,
     /**
      * The contract this revision was recorded under. New revisions use the current contract; a revision
      * queued by an installed 0.1.0 build before upgrade keeps 0.1.0 so its replay still satisfies the rules.
@@ -177,7 +185,8 @@ fun ObservationDraft.toCanonicalSnapshot(ownerUid: String, appVersion: String, s
     val test = requireNotNull(testType) { "Test type is required" }
     require(test != TestType.Other || testTypeOther.isNotBlank()) { "Other test type requires a description" }
     require(collector.isNotBlank()) { "Collector display name is required" }
-    require(visualObservationsComplete) { "Choose weather, water color, and flow condition. Unknown is allowed." }
+    require(visualObservationsComplete) { VISUAL_OBSERVATIONS_REQUIRED }
+    siteContextProblem?.let { throw IllegalArgumentException(it) }
     require(forDraft || !labResultsPending) { "Complete laboratory results before submitting for review" }
     require(requiredComplete) { "Measurements do not meet the production validation profile" }
     attachments.forEach { attachment ->
@@ -199,6 +208,8 @@ fun ObservationDraft.toCanonicalSnapshot(ownerUid: String, appVersion: String, s
     val tempF = tempC?.let { Units.Celsius.convert(it, Units.Fahrenheit) }
     val methodName = canonicalMethod
     val instrumentName = canonicalInstrument
+    val airRaw = airTemperature.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull()
+    val airC = airRaw?.let { BigDecimal.valueOf(airTemperatureUnit.convert(it, Units.Celsius)).setScale(12, RoundingMode.HALF_EVEN).stripTrailingZeros().toDouble() }
     val canonicalMeasurements = values.mapNotNull { (kind, raw) ->
         if (kind == MeasurementKind.Temperature || raw.isBlank() || kind in incomplete) return@mapNotNull null
         val spec = ProductionMeasurementCatalog.spec(kind)
@@ -236,16 +247,27 @@ fun ObservationDraft.toCanonicalSnapshot(ownerUid: String, appVersion: String, s
         if (temperatureRaw == null) null else if (temperatureUnit == Units.Celsius) "C" else "F", tempC, tempF, canonicalMeasurements,
         attachments, appVersion, isCorrection, weatherCondition, waterColor, flowCondition,
         if (forDraft) collectionStage.name else if (collectionStage == CollectionStage.LAB_COMPLETED) "LAB_COMPLETED" else "READY_FOR_REVIEW",
+        waterClarity = waterClarity, precipitation = precipitation,
+        riparianBuffer = riparianBuffer.ifBlank { null },
+        airTemperatureEnteredValue = airRaw,
+        airTemperatureEnteredUnit = airRaw?.let { if (airTemperatureUnit == Units.Celsius) "C" else "F" },
+        airTempC = airC,
+        collectorOrganization = organization.trim().ifBlank { null },
     )
 }
 
+const val VISUAL_OBSERVATIONS_REQUIRED = "Choose weather, water clarity, flow condition, and precipitation. Unknown is allowed."
+
 object FirestoreObservationMapper {
-    const val SCHEMA_VERSION = "0.2.0"
+    /** Schema 0.3.0: supervisor email 2026-10-20 visual inspection, optional site context, ORP retired. */
+    const val SCHEMA_VERSION = "0.3.0"
+    /** Contract of installed 0.2.0 builds; only replayed for revisions they queued before upgrading. */
+    const val PREVIOUS_SCHEMA_VERSION = "0.2.0"
     /** Original contract of installed 0.1.0 builds; only replayed for revisions they queued offline. */
     const val LEGACY_SCHEMA_VERSION = "0.1.0"
 
     private fun schemaVersion(snapshot: CanonicalObservationSnapshot): String = snapshot.schemaVersion.also {
-        require(it == SCHEMA_VERSION || it == LEGACY_SCHEMA_VERSION) { "Unsupported schema version $it" }
+        require(it == SCHEMA_VERSION || it == PREVIOUS_SCHEMA_VERSION || it == LEGACY_SCHEMA_VERSION) { "Unsupported schema version $it" }
     }
 
     /**
@@ -273,6 +295,7 @@ object FirestoreObservationMapper {
 
     fun revision(snapshot: CanonicalObservationSnapshot, status: String): Map<String, Any?> {
         val legacy = schemaVersion(snapshot) == LEGACY_SCHEMA_VERSION
+        val current = schemaVersion(snapshot) == SCHEMA_VERSION
         // A 0.1.0 revision predates the collection stage and may predate the visual observations: an
         // observation the old build never recorded is written as null, not as a placeholder (as on iOS).
         fun observed(value: String): String? = if (legacy) value.ifBlank { null } else value
@@ -295,7 +318,8 @@ object FirestoreObservationMapper {
             "gps_accuracy_m" to snapshot.gpsAccuracyM,
             "site_distance_m" to null,
             "weather_condition" to observed(snapshot.weatherCondition),
-            "water_color" to observed(snapshot.waterColor),
+            // 0.3.0 no longer records Water Color; the key stays as an explicit null.
+            "water_color" to if (current) null else observed(snapshot.waterColor),
             "flow_condition" to observed(snapshot.flowCondition),
             "collection_stage" to snapshot.collectionStage,
             "data_collected_by" to snapshot.collectorDisplayName,
@@ -313,6 +337,16 @@ object FirestoreObservationMapper {
             "mobile_app_version" to snapshot.appVersion,
         )
         if (legacy) fields.remove("collection_stage")
+        // 0.3.0 visual inspection and optional site context. Earlier contracts never carry these keys.
+        if (current) {
+            fields["water_clarity"] = snapshot.waterClarity
+            fields["precipitation"] = snapshot.precipitation
+            fields["riparian_buffer"] = snapshot.riparianBuffer
+            fields["air_temp_entered_value"] = snapshot.airTemperatureEnteredValue
+            fields["air_temp_entered_unit"] = snapshot.airTemperatureEnteredUnit
+            fields["air_temp_c"] = snapshot.airTempC
+            fields["collector_organization"] = snapshot.collectorOrganization
+        }
         return fields
     }
 

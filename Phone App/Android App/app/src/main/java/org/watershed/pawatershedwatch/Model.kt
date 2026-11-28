@@ -62,11 +62,23 @@ data class Site(
         get() = String.format(Locale.US, "%.4f° N · %.4f° W", latitude, -longitude)
 }
 
+/**
+ * Visual inspection choices for new observations (schema 0.3.0, supervisor email 2026-10-20). They mirror
+ * config/collection_protocol.json `visualObservationsBySchema["0.3.0"]` and the iOS client exactly. Earlier
+ * values are never translated: an older choice that is not in these lists must be chosen again.
+ */
 object FieldObservationVocabulary {
-    val weather = listOf("Clear", "Partly Cloudy", "Cloudy", "Overcast", "Light Rain", "Heavy Rain", "Snow", "Windy", "Other", "Unknown")
-    val waterColor = listOf("Clear", "Light Brown", "Dark Brown", "Greenish", "Turbid/Murky", "Other", "Unknown")
-    val flow = listOf("No Visible Flow", "Low", "Moderate", "High", "Unknown")
+    val weather = listOf("Sunny/Clear", "Partly Cloudy", "Cloudy", "Light Rain", "Heavy Rain", "Snow", "Unknown")
+    val waterClarity = listOf("Clear", "Slightly turbid", "Turbid/muddy", "Highly opaque", "Unknown")
+    val flow = listOf("Dry", "Low", "Normal", "High", "Unknown")
+    val precipitation = listOf("None", "Light", "Heavy", "Unknown")
+    /** Optional; blank means not recorded. */
+    val riparianBuffer = listOf("Excellent (>75% cover)", "Good (51-75%)", "Fair (25-50%)", "Poor (<25%)")
 }
+
+const val COLLECTOR_ORGANIZATION_MAX = 200
+/** Engineering validity bound for air temperature in °C (config/validation_rules.json `airTemperature`). */
+val AIR_TEMPERATURE_RANGE_C = -45.0..50.0
 
 enum class CollectionStage { DRAFT, FIELD_COLLECTED, LAB_PENDING, LAB_COMPLETED, READY_FOR_REVIEW }
 
@@ -247,6 +259,10 @@ val MeasurementKind.preservesQuantity: Boolean
 val MeasurementKind.allowsNegative: Boolean
     get() = this == MeasurementKind.Orp || this == MeasurementKind.Temperature
 
+/** No longer collected for new observations from schema 0.3.0 (supervisor email 2026-10-20). */
+val MeasurementKind.retiredForNewObservations: Boolean
+    get() = this == MeasurementKind.Orp
+
 /** Laboratory-dependent parameters: each value records its own analysis stage, method and time. */
 val MeasurementKind.needsAnalysisProvenance: Boolean
     get() = this == MeasurementKind.Chloride || this == MeasurementKind.Sulfate ||
@@ -283,8 +299,16 @@ data class ObservationDraft(
     val instrument: String = "",
     val labResultsPending: Boolean = false,
     val weatherCondition: String = "",
+    /** Schema 0.2.0 only; kept so a draft saved by an earlier build loads, never written from 0.3.0. */
     val waterColor: String = "",
     val flowCondition: String = "",
+    val waterClarity: String = "",
+    val precipitation: String = "",
+    val riparianBuffer: String = "",
+    /** Optional air temperature exactly as typed, with its unit (Celsius or Fahrenheit). */
+    val airTemperature: String = "",
+    val airTemperatureUnitId: String = Units.Celsius.id,
+    val organization: String = "",
     val collectionStage: CollectionStage = CollectionStage.DRAFT,
     val fieldCollectedAt: Long? = null,
     val labCompletedAt: Long? = null,
@@ -308,12 +332,43 @@ data class ObservationDraft(
     val requiredMeasurements: List<MeasurementKind>
         get() = emptyList()
 
-    val visualObservationsComplete: Boolean get() = weatherCondition in FieldObservationVocabulary.weather && waterColor in FieldObservationVocabulary.waterColor && flowCondition in FieldObservationVocabulary.flow
+    val visualObservationsComplete: Boolean
+        get() = weatherCondition in FieldObservationVocabulary.weather && waterClarity in FieldObservationVocabulary.waterClarity &&
+            flowCondition in FieldObservationVocabulary.flow && precipitation in FieldObservationVocabulary.precipitation
+
+    val airTemperatureUnit: UnitSpec get() = Units.byId(airTemperatureUnitId)?.takeIf { it == Units.Celsius || it == Units.Fahrenheit } ?: Units.Celsius
+
+    /** Why the optional air temperature cannot be recorded, or null when blank or acceptable (matches iOS). */
+    val airTemperatureProblem: String?
+        get() {
+            val raw = airTemperature.trim()
+            if (raw.isEmpty()) return null
+            val number = raw.toDoubleOrNull()?.takeIf(Double::isFinite) ?: return "Air temperature must be a number."
+            val celsius = airTemperatureUnit.convert(number, Units.Celsius)
+            return if (celsius in AIR_TEMPERATURE_RANGE_C) null else "Air temperature must be between -45 and 50 °C."
+        }
+
+    /** Optional riparian buffer and air temperature on the Measurements step, or null (matches iOS). */
+    val observationContextProblem: String?
+        get() = if (riparianBuffer.isNotBlank() && riparianBuffer !in FieldObservationVocabulary.riparianBuffer) {
+            "Choose a riparian buffer class, or leave it blank."
+        } else airTemperatureProblem
+
+    /** Optional organization on the Instruments/Methods step, or null (matches iOS). */
+    val organizationProblem: String?
+        get() = if (organization.trim().length > COLLECTOR_ORGANIZATION_MAX) "Keep the organization to $COLLECTOR_ORGANIZATION_MAX characters or fewer." else null
+
+    val siteContextProblem: String? get() = organizationProblem ?: observationContextProblem
     val canonicalMethod: String get() = if (testType == TestType.Other) testTypeOther.trim() else method.trim().ifBlank { testType?.label.orEmpty() }
     val canonicalInstrument: String get() = if (testType == TestType.Other) testTypeOther.trim() else instrument.trim()
 
+    /**
+     * Retired parameters (ORP from 0.3.0) are offered only when this draft already carries a value, for
+     * example a correction of an earlier observation, so that reading is never silently dropped.
+     */
     val optionalMeasurements: List<MeasurementKind>
         get() = MeasurementKind.entries.filterNot(requiredMeasurements::contains)
+            .filter { !it.retiredForNewObservations || !values[it].isNullOrBlank() }
 
     fun selectedUnit(kind: MeasurementKind): UnitSpec =
         unitIds[kind]?.let(Units::byId) ?: kind.units.first()
@@ -358,6 +413,9 @@ data class ObservationDraft(
         if (raw.isBlank()) return null
         if (ProductionMeasurementCatalog.spec(kind).support != ProductionSupport.FULLY_SUPPORTED) {
             return "${kind.title} is not enabled by the production contract."
+        }
+        if (kind.retiredForNewObservations && !isCorrection) {
+            return "${kind.title} is no longer collected. Clear it to continue, or describe the reading in Field notes."
         }
         return measurementErrorMessage(kind, raw, selectedUnit(kind)) ?: analysisProblem(kind, now)
     }
@@ -425,6 +483,12 @@ data class ObservationRecord(
     val weatherCondition: String = "",
     val waterColor: String = "",
     val flowCondition: String = "",
+    val waterClarity: String = "",
+    val precipitation: String = "",
+    val riparianBuffer: String = "",
+    val airTemperature: String = "",
+    val airTemperatureUnitId: String = Units.Celsius.id,
+    val organization: String = "",
 )
 
 fun formatEntry(value: Double): String {
