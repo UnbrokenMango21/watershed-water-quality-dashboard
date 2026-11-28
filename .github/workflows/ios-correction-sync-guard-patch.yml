@@ -15,7 +15,7 @@ jobs:
       github.event.comment.body == '!apply-ios-correction-sync-guard'
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: fix/ios-correction-pending-sync-guard
           fetch-depth: 0

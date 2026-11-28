@@ -81,7 +81,7 @@ jobs:
           [ -n "$ASC_TEAM_PRIVATE_KEY" ] || { echo 'Missing repository secret ASC_TEAM_PRIVATE_KEY'; exit 1; }
 
       - name: Check out exact release ref
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.release.outputs.release_ref }}
           fetch-depth: 1
@@ -291,7 +291,7 @@ jobs:
 
       - name: Upload release diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ios-testflight-release-${{ github.run_id }}
           if-no-files-found: ignore
