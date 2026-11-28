@@ -85,10 +85,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Keep the release toolchain and its CI gate identical.
+          # Previous toolchain, kept so a regression on it is still visible.
           - runner: macos-26
             xcode: '26.6'
-          # Stable Xcode on GitHub's current-SDK image; no beta SDK is selected.
+          # Release toolchain (ios-testflight.yml builds with Xcode 27.0 / iOS 27 SDK).
           - runner: xcode-27
             xcode: '27.0'
     env:

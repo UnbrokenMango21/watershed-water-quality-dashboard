@@ -34,7 +34,8 @@ env:
 jobs:
   testflight:
     name: Build, sign, and upload to TestFlight
-    runs-on: macos-26
+    # Xcode 27 / iOS 27 SDK: required for App Store Connect uploads from April 2027 (ITMS-90725).
+    runs-on: xcode-27
     timeout-minutes: 60
 
     steps:
@@ -101,11 +102,11 @@ jobs:
             exit 1
           }
 
-      - name: Select supported Xcode 26.6
+      - name: Select supported Xcode 27.0
         shell: bash
         run: |
           set -euo pipefail
-          XCODE='/Applications/Xcode_26.6.app/Contents/Developer'
+          XCODE='/Applications/Xcode_27.0.app/Contents/Developer'
           [ -d "$XCODE" ] || { echo "Required Xcode not found: $XCODE"; exit 1; }
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
@@ -114,8 +115,8 @@ jobs:
           python3 - "$sdk" <<'PY'
           import sys
           major = int(sys.argv[1].split('.')[0])
-          if major < 26:
-              raise SystemExit('App Store Connect requires the iOS 26 SDK or later')
+          if major < 27:
+              raise SystemExit('App Store Connect requires the iOS 27 SDK or later from April 2027')
           PY
 
       - name: Materialize and validate App Store Connect Team API key
@@ -166,7 +167,7 @@ jobs:
             -project "$PROJECT_PATH" \
             -scheme "$SCHEME"
 
-      - name: Run iOS unit tests on Xcode 26.6
+      - name: Run iOS unit tests on Xcode 27.0
         shell: bash
         run: |
           set -euo pipefail
@@ -285,7 +286,7 @@ jobs:
             echo "- Build: ${{ steps.release.outputs.build_number }}"
             echo "- Release ref: ${{ steps.release.outputs.release_ref }}"
             echo "- Commit: ${{ steps.release.outputs.expected_sha }}"
-            echo '- Xcode: 26.6'
+            echo '- Xcode: 27.0'
             echo '- Apple may still show the build as Processing before it becomes available to testers.'
           } >> "$GITHUB_STEP_SUMMARY"
 
