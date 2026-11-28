@@ -9,6 +9,7 @@ import { DisplayNameError, updateOwnDisplayName } from '../profile/display_name.
 import { proposeCoordinates, decideCoordinates } from '../profile/coordinate_proposals.mjs';
 import { AccessError, initializeMembership, requestReviewerAccess, decideReviewerAccess } from '../profile/access.mjs';
 import { postSubmissionMessage } from '../profile/discussion.mjs';
+import { AccountDeletionError, deleteOwnAccount } from '../profile/account_deletion.mjs';
 import { publishApprovedSubmission, shouldHandleApprovalEvent } from '../publication/orchestrator.mjs';
 import { runValidationForSubmission } from '../validation/orchestrator.mjs';
 
@@ -126,6 +127,31 @@ export const decideReviewerMembership = membershipCallable(decideReviewerAccess)
 export const proposeSiteCoordinates = membershipCallable(proposeCoordinates);
 export const decideSiteCoordinates = membershipCallable(decideCoordinates);
 export const sendSubmissionMessage = membershipCallable(postSubmissionMessage);
+
+// Self-service account deletion: the UID and role come only from a freshly verified, non-revoked
+// ID token. Submitted science is retained with personal attribution removed (profile/account_deletion.mjs).
+export const deleteMyAccount = onCall({ region: 'us-east4', maxInstances: 5, timeoutSeconds: 300 }, async request => {
+  if (!request.auth?.uid) throw new HttpsError('unauthenticated', 'Sign in to delete your account.');
+  const bearer = /^Bearer\s+(.+)$/i.exec(request.rawRequest.headers.authorization ?? '');
+  if (!bearer) throw new HttpsError('unauthenticated', 'Sign in again to continue.');
+  let token;
+  try {
+    token = await getAuth().verifyIdToken(bearer[1], true);
+  } catch {
+    throw new HttpsError('unauthenticated', 'Sign in again to continue.');
+  }
+  if (token.uid !== request.auth.uid) throw new HttpsError('unauthenticated', 'Sign in again to continue.');
+  try {
+    return await deleteOwnAccount({
+      db: getFirestore(), auth: getAuth(), uid: token.uid, role: token.role ?? null, data: request.data,
+      serverTimestamp: () => FieldValue.serverTimestamp(),
+    });
+  } catch (error) {
+    if (error instanceof AccountDeletionError) throw new HttpsError(error.code, error.message);
+    logger.error('Account deletion failed', { code: error.code ?? 'unknown' });
+    throw new HttpsError('internal', 'Your account could not be deleted. Please try again.');
+  }
+});
 
 export const validateSubmittedObservation = onDocumentUpdated(
   {
