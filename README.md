@@ -12,15 +12,15 @@ No readings have been published yet. Test observations stay private and are neve
 
 ```mermaid
 flowchart LR
-  IOS[iPhone app<br/>SwiftUI] --> FB
-  AND[Android app<br/>Kotlin + Compose] --> FB
-  FB[Firebase Auth +<br/>private Firestore<br/>immutable revisions] --> VAL[Server validation]
-  VAL --> QC[QC Console<br/>private, web/]
+  IOS["iPhone app<br/>SwiftUI"] --> FB
+  AND["Android app<br/>Kotlin + Compose"] --> FB
+  FB["Firebase Auth +<br/>private Firestore<br/>immutable revisions"] --> VAL["Server validation"]
+  VAL --> QC["QC Console<br/>private, web/"]
   QC -->|request correction| FB
-  QC -->|human approves<br/>current revision| PUB[Server publisher<br/>publication/]
-  PUB --> AGS[Private ArcGIS<br/>service]
-  AGS --> VIEWS[Restricted anonymous<br/>public views]
-  VIEWS --> SITE[Public website<br/>and dashboard<br/>public-dashboard/]
+  QC -->|human approves<br/>current revision| PUB["Server publisher<br/>publication/"]
+  PUB --> AGS["Private ArcGIS<br/>service"]
+  AGS --> VIEWS["Restricted anonymous<br/>public views"]
+  VIEWS --> SITE["Public website<br/>and dashboard<br/>public-dashboard/"]
 ```
 
 1. A collector records a visit in the app: site, GPS fix, method, conditions and whatever was measured. Drafts are saved on the device first.
