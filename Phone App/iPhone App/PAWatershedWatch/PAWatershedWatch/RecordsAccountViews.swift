@@ -324,14 +324,27 @@ struct DetailVisitSection: View {
 struct DetailMethodSection: View {
     let record: ObservationRecord
 
+    private var visualRows: [(label: LocalizedStringResource, value: String)] {
+        let air = record.airTemperature.isEmpty ? "" : "\(record.airTemperature) \(record.airTemperatureUnit.inlineSymbol)"
+        let rows: [(label: LocalizedStringResource, value: String)] = [
+            ("Weather Conditions", record.weatherCondition), ("Water Color", record.waterColor), ("Water Clarity", record.waterClarity),
+            ("Flow Condition", record.flowCondition), ("Precipitation", record.precipitation), ("Riparian Buffer", record.riparianBuffer),
+            ("Air temperature", air),
+        ]
+        return rows.filter { !$0.value.isEmpty }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: FieldTheme.m) {
-            FieldSectionHeader(title: "Method")
+            FieldSectionHeader(title: "Instruments/Methods")
             KeyValueRow(label: "Measured with", value: String(localized: record.testType.title))
             if !record.instrument.isEmpty {
                 KeyValueRow(label: record.testType.sourceLabel, value: record.instrument)
             }
             KeyValueRow(label: record.testType.methodLabel, value: record.method)
+            if !record.organization.isEmpty { KeyValueRow(label: "Organization", value: record.organization) }
+            // Visual inspection exactly as this revision recorded it, under the labels of its own contract.
+            ForEach(Array(visualRows.enumerated()), id: \.offset) { _, row in KeyValueRow(label: row.label, value: row.value) }
         }
         .fieldCard()
     }

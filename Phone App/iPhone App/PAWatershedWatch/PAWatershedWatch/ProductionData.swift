@@ -129,6 +129,15 @@ struct CanonicalSnapshot: Codable, Hashable {
     var waterColor: String? = nil
     var flowCondition: String? = nil
     var collectionStage: String? = nil
+    /// Schema 0.3.0 visual inspection and optional site context; nil when not recorded and on snapshots
+    /// persisted by earlier builds.
+    var waterClarity: String? = nil
+    var precipitation: String? = nil
+    var riparianBuffer: String? = nil
+    var airTemperatureEnteredValue: Double? = nil
+    var airTemperatureEnteredUnit: String? = nil
+    var airTempC: Double? = nil
+    var collectorOrganization: String? = nil
     /// The Firestore contract this revision was created under. Persisted with every queued snapshot so a
     /// record saved by an earlier app build is replayed under its own contract after an upgrade. Snapshots
     /// persisted before this field existed decode it as nil; see `resolvedSchemaVersion`.
@@ -136,13 +145,15 @@ struct CanonicalSnapshot: Codable, Hashable {
 
     /// A snapshot without a recorded schema came from a build that predates this field. Only 0.2 builds
     /// record a collection stage (it is always set there), so its presence identifies a 0.2.0 snapshot;
-    /// otherwise the snapshot was created by an installed 0.1.0 build and keeps that contract.
+    /// otherwise the snapshot was created by an installed 0.1.0 build and keeps that contract. Every 0.3.0
+    /// snapshot records its schema, so a missing one is never resolved to the current contract.
     var resolvedSchemaVersion: String {
         if let schemaVersion { return schemaVersion }
-        return collectionStage != nil ? FirebaseMapper.schemaVersion : FirebaseMapper.legacySchemaVersion
+        return collectionStage != nil ? FirebaseMapper.previousSchemaVersion : FirebaseMapper.legacySchemaVersion
     }
 
     var usesLegacySchema: Bool { resolvedSchemaVersion == FirebaseMapper.legacySchemaVersion }
+    var usesCurrentSchema: Bool { resolvedSchemaVersion == FirebaseMapper.schemaVersion }
 }
 
 enum CanonicalizationError: LocalizedError {
@@ -190,6 +201,9 @@ extension ObservationDraft {
     func measurementProblem(for kind: MeasurementKind) -> String? {
         let raw = values[kind, default: ""].trimmingCharacters(in: .whitespacesAndNewlines)
         guard !raw.isEmpty else { return nil }
+        if kind.retiredForNewObservations && !isCorrection {
+            return "\(String(localized: kind.title)) is no longer collected. Clear it to continue, or describe the reading in Field notes."
+        }
         if kind.needsAnalysisProvenance {
             guard let analysis = analysisDetails[kind], ["LAB", "FIELD"].contains(analysis.stage),
                   !analysis.method.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let analyzedAt = analysis.analyzedAt
@@ -238,7 +252,9 @@ extension ObservationDraft {
         else { throw CanonicalizationError.invalid("A collector name is required", section: .visitDetails) }
         guard let testType else { throw CanonicalizationError.invalid("Test type is required", section: .testMethod) }
         guard testType != .other || !testTypeOther.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw CanonicalizationError.invalid("Describe the other test type", section: .testMethod) }
-        guard visualObservationsComplete else { throw CanonicalizationError.invalid("Choose weather, water color, and flow condition. Unknown is allowed.", section: .measurements) }
+        guard visualObservationsComplete else { throw CanonicalizationError.invalid(FieldObservationVocabulary.requiredMessage, section: .measurements) }
+        if let problem = organizationProblem { throw CanonicalizationError.invalid(problem, section: .testMethod) }
+        if let problem = observationContextProblem { throw CanonicalizationError.invalid(problem, section: .measurements) }
         guard forDraft || !labResultsPending else { throw CanonicalizationError.invalid("Complete laboratory results before submitting for review.", section: .measurements) }
         let problems = measurementProblems
         if !forDraft, let problem = problems.first {
@@ -253,6 +269,9 @@ extension ObservationDraft {
         let temperatureUnit = selectedUnit(for: .temperature)
         let tempC = enteredTemperature.map { temperatureUnit.convert($0, to: .celsius) }
         let tempF = tempC.map { MeasurementUnit.celsius.convert($0, to: .fahrenheit) }
+        let airRaw = airTemperature.trimmingCharacters(in: .whitespacesAndNewlines)
+        let enteredAir = airRaw.isEmpty ? nil : Double(airRaw)
+        let airC = enteredAir.map { (airTemperatureUnit.convert($0, to: .celsius) * 1_000_000_000_000).rounded(.toNearestOrEven) / 1_000_000_000_000 }
         // A non-laboratory reading's stage and time are recorded only when the method category establishes
         // them; laboratory parameters carry exactly what the collector entered.
         let fieldAnalysis = testType.recordsFieldAnalysis
@@ -292,6 +311,10 @@ extension ObservationDraft {
             appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0", correction: isCorrection,
             weatherCondition: weatherCondition, waterColor: waterColor, flowCondition: flowCondition,
             collectionStage: forDraft ? collectionStage.rawValue : (collectionStage == .labCompleted ? CollectionStage.labCompleted.rawValue : CollectionStage.readyForReview.rawValue),
+            waterClarity: waterClarity, precipitation: precipitation,
+            riparianBuffer: riparianBuffer.isEmpty ? nil : riparianBuffer,
+            airTemperatureEnteredValue: enteredAir, airTemperatureEnteredUnit: enteredAir == nil ? nil : (airTemperatureUnit == .celsius ? "C" : "F"),
+            airTempC: airC, collectorOrganization: Self.trimmedOrNil(organization),
             // New snapshots, including correction revisions of a 0.1.0 record, use the current contract.
             schemaVersion: FirebaseMapper.schemaVersion
         )
@@ -333,7 +356,9 @@ extension ObservationDraft {
         } else {
             add("testType", "Choose how the observation was measured.", .testMethod)
         }
-        if !visualObservationsComplete { add("visual-observations", "Choose weather, water color, and flow condition. Unknown is allowed.", .measurements) }
+        if !visualObservationsComplete { add("visual-observations", FieldObservationVocabulary.requiredMessage, .measurements) }
+        if let problem = organizationProblem { add("organization", problem, .testMethod) }
+        if let problem = observationContextProblem { add("observation-context", problem, .measurements) }
         if labResultsPending { add("lab-pending", "Complete laboratory results before submitting for review.", .measurements) }
         for kind in requiredMeasurements where Double(values[kind] ?? "") == nil && measurementProblem(for: kind) == nil {
             add("required-\(kind.rawValue)", "\(String(localized: kind.title)) is required.", .measurements, kind)
@@ -386,8 +411,11 @@ extension ObservationDraft {
 }
 
 enum FirebaseMapper {
-    /// The current contract for every new snapshot.
-    static let schemaVersion = "0.2.0"
+    /// The current contract for every new snapshot: schema 0.3.0, supervisor email 2026-10-20 visual
+    /// inspection, optional site context, ORP retired for new observations.
+    static let schemaVersion = "0.3.0"
+    /// The contract of installed 0.2.0 builds. A snapshot they queued before upgrading replays under it.
+    static let previousSchemaVersion = "0.2.0"
     /// The contract of installed 0.1.0 builds. A snapshot they queued offline is still replayed under it:
     /// the rules accept 0.1.0 science only in its original shape (temperature and instrument required,
     /// measurements without analysis provenance).
@@ -411,7 +439,12 @@ enum FirebaseMapper {
         ]
     }
 
+    /// A recorded value, or an explicit Firestore null.
+    private static func nullable(_ value: Any?) -> Any { value ?? NSNull() }
+
     static func revision(_ value: CanonicalSnapshot, status: String) -> [String: Any] {
+        // 0.3.0 no longer records Water Color; the key stays as an explicit null.
+        let waterColor: Any = value.usesCurrentSchema ? NSNull() : nullable(value.waterColor)
         var fields: [String: Any] = [
             "revision_id": value.revisionID.uuidString.lowercased(), "revision_no": value.revisionNumber,
             "submission_id": value.submissionID.uuidString.lowercased(), "event_id": value.eventID.uuidString.lowercased(),
@@ -420,7 +453,7 @@ enum FirebaseMapper {
             "collected_at": Timestamp(date: value.collectedAt), "time_known": true, "time_imputed": false,
             "latitude": value.latitude, "longitude": value.longitude, "location": GeoPoint(latitude: value.latitude, longitude: value.longitude),
             "gps_accuracy_m": value.accuracyMeters, "site_distance_m": NSNull(), "weather_condition": value.weatherCondition ?? NSNull(),
-            "water_color": value.waterColor ?? NSNull(), "flow_condition": value.flowCondition ?? NSNull(),
+            "water_color": waterColor, "flow_condition": value.flowCondition ?? NSNull(),
             "collection_stage": value.collectionStage ?? "READY_FOR_REVIEW",
             "data_collected_by": value.collector, "test_type": value.testType, "test_type_other": value.testTypeOther ?? NSNull(),
             "method_name": value.method, "instrument_name": value.instrument.isEmpty ? NSNull() : value.instrument, "instrument_other": NSNull(),
@@ -430,6 +463,16 @@ enum FirebaseMapper {
         ]
         // A 0.1.0 revision predates the collection stage.
         if value.usesLegacySchema { fields.removeValue(forKey: "collection_stage") }
+        // 0.3.0 visual inspection and optional site context. Earlier contracts never carry these keys.
+        if value.usesCurrentSchema {
+            fields["water_clarity"] = nullable(value.waterClarity)
+            fields["precipitation"] = nullable(value.precipitation)
+            fields["riparian_buffer"] = nullable(value.riparianBuffer)
+            fields["air_temp_entered_value"] = nullable(value.airTemperatureEnteredValue)
+            fields["air_temp_entered_unit"] = nullable(value.airTemperatureEnteredUnit)
+            fields["air_temp_c"] = nullable(value.airTempC)
+            fields["collector_organization"] = nullable(value.collectorOrganization)
+        }
         return fields
     }
 
@@ -650,6 +693,8 @@ private struct DraftPayload: Codable {
     var collectionStage: CollectionStage? = nil, labResultsPending: Bool? = nil
     var fieldCollectedAt: Date? = nil, labCompletedAt: Date? = nil
     var analysisDetails: [MeasurementKind: AnalysisProvenance]? = nil
+    var waterClarity: String? = nil, precipitation: String? = nil, riparianBuffer: String? = nil
+    var airTemperature: String? = nil, airTemperatureUnitID: String? = nil, organization: String? = nil
 }
 
 @MainActor protocol LocalMobileRepository: AnyObject {
@@ -683,7 +728,9 @@ private struct DraftPayload: Codable {
             correctionReason: draft.correctionReason, revisionNote: draft.revisionNote, savedAt: draft.lastSaved,
             weatherCondition: draft.weatherCondition, waterColor: draft.waterColor, flowCondition: draft.flowCondition,
             collectionStage: draft.collectionStage, labResultsPending: draft.labResultsPending,
-            fieldCollectedAt: draft.fieldCollectedAt, labCompletedAt: draft.labCompletedAt, analysisDetails: draft.analysisDetails
+            fieldCollectedAt: draft.fieldCollectedAt, labCompletedAt: draft.labCompletedAt, analysisDetails: draft.analysisDetails,
+            waterClarity: draft.waterClarity, precipitation: draft.precipitation, riparianBuffer: draft.riparianBuffer,
+            airTemperature: draft.airTemperature, airTemperatureUnitID: draft.airTemperatureUnit.id, organization: draft.organization
         )
         for existing in try context.fetch(FetchDescriptor<LocalDraftEntity>()).filter({ $0.ownerUID == draft.ownerUID }) { context.delete(existing) }
         context.insert(LocalDraftEntity(
@@ -706,6 +753,9 @@ private struct DraftPayload: Codable {
             if let unit = MeasurementKind.allCases.flatMap(\.unitOptions).first(where: { $0.id == entry.value }) { result[entry.key] = unit }
         }
         draft.weatherCondition = value.weatherCondition ?? ""; draft.waterColor = value.waterColor ?? ""; draft.flowCondition = value.flowCondition ?? ""
+        draft.waterClarity = value.waterClarity ?? ""; draft.precipitation = value.precipitation ?? ""; draft.riparianBuffer = value.riparianBuffer ?? ""
+        draft.airTemperature = value.airTemperature ?? ""; draft.airTemperatureUnit = value.airTemperatureUnitID == MeasurementUnit.fahrenheit.id ? .fahrenheit : .celsius
+        draft.organization = value.organization ?? ""
         draft.collectionStage = value.collectionStage ?? .draft; draft.labResultsPending = value.labResultsPending ?? false
         draft.analysisDetails = value.analysisDetails ?? [:]
         draft.fieldCollectedAt = value.fieldCollectedAt; draft.labCompletedAt = value.labCompletedAt
@@ -834,7 +884,11 @@ private struct DraftPayload: Codable {
                     correctionReason: observation.correctionReason, revisions: history,
                     latitude: snapshot.latitude, longitude: snapshot.longitude, accuracyMeters: snapshot.accuracyMeters,
                     validation: validation, validationFlags: flags,
-                    weatherCondition: snapshot.weatherCondition ?? "", waterColor: snapshot.waterColor ?? "", flowCondition: snapshot.flowCondition ?? ""
+                    weatherCondition: snapshot.weatherCondition ?? "", waterColor: snapshot.waterColor ?? "", flowCondition: snapshot.flowCondition ?? "",
+                    waterClarity: snapshot.waterClarity ?? "", precipitation: snapshot.precipitation ?? "", riparianBuffer: snapshot.riparianBuffer ?? "",
+                    airTemperature: snapshot.airTemperatureEnteredValue.map(Self.entry) ?? "",
+                    organization: snapshot.collectorOrganization ?? "",
+                    airTemperatureUnit: snapshot.airTemperatureEnteredUnit == "F" ? .fahrenheit : .celsius
                 )
             }
     }

@@ -83,7 +83,7 @@ final class WorkflowUITests: XCTestCase {
         next.tap()
 
         // Measurements: only contract-enabled parameters are offered.
-        for label in ["Weather Conditions", "Water Color", "Flow Condition"] {
+        for label in ["Weather Conditions", "Water Clarity", "Flow Condition", "Precipitation"] {
             let picker = app.buttons["observations.\(label)"]
             XCTAssertTrue(picker.waitForExistence(timeout: 5))
             picker.tap()
@@ -281,7 +281,7 @@ final class WorkflowUITests: XCTestCase {
         // An untouched visual form must not advance; no numeric value is needed once these are set.
         app.buttons["flow.next"].tap()
         XCTAssertTrue(app.navigationBars["Measurements"].exists)
-        for label in ["Weather Conditions", "Water Color", "Flow Condition"] {
+        for label in ["Weather Conditions", "Water Clarity", "Flow Condition", "Precipitation"] {
             app.buttons["observations.\(label)"].tap()
             app.buttons["Unknown"].tap()
         }

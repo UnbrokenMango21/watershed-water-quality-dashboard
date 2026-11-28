@@ -58,12 +58,15 @@ struct ReviewContent: View {
                         MissingValue("No GPS position captured")
                     }
                 }
-                ReviewCard(title: "Method", systemImage: "testtube.2", edit: { edit(.testMethod, step: 3) }) {
+                ReviewCard(title: "Instruments/Methods", systemImage: "testtube.2", edit: { edit(.testMethod, step: 3) }) {
                     VStack(alignment: .leading, spacing: FieldTheme.s) {
-                    Text("Site observations").font(.headline)
+                    Text("Visual inspection").font(.headline)
                     ReviewDetailRow(label: "Weather Conditions", value: draft.weatherCondition)
-                    ReviewDetailRow(label: "Water Color", value: draft.waterColor)
+                    ReviewDetailRow(label: "Water Clarity", value: draft.waterClarity)
                     ReviewDetailRow(label: "Flow Condition", value: draft.flowCondition)
+                    ReviewDetailRow(label: "Precipitation", value: draft.precipitation)
+                    ReviewDetailRow(label: "Riparian Buffer", value: draft.riparianBuffer.isEmpty ? String(localized: "Not recorded") : draft.riparianBuffer)
+                    ReviewDetailRow(label: "Air temperature", value: Self.airTemperature(draft))
                     if draft.labResultsPending { Text("Laboratory results pending").foregroundStyle(FieldTheme.alert) }
                 }.fieldCard()
                 if let type = draft.testType {
@@ -73,6 +76,7 @@ struct ReviewContent: View {
                         }
                         ReviewDetailRow(label: type.sourceLabel, value: draft.instrument)
                         ReviewDetailRow(label: type.methodLabel, value: draft.method)
+                        ReviewDetailRow(label: "Organization", value: draft.organization.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? String(localized: "None") : draft.organization)
                     } else {
                         MissingValue("Measurement method not chosen")
                     }
@@ -152,6 +156,12 @@ struct ReviewContent: View {
         } else if issue.id == "site" {
             edit(.selectSite, step: 1)
         }
+    }
+
+    /// The optional air temperature as typed with its unit, or "Not recorded".
+    static func airTemperature(_ draft: ObservationDraft) -> String {
+        let raw = draft.airTemperature.trimmingCharacters(in: .whitespacesAndNewlines)
+        return raw.isEmpty ? String(localized: "Not recorded") : "\(raw) \(draft.airTemperatureUnit.inlineSymbol)"
     }
 
     static func coordinates(_ latitude: Double, _ longitude: Double) -> String {

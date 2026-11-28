@@ -314,7 +314,7 @@ struct TestMethodContent: View {
     @State private var showValidation = false
     @FocusState private var focusedField: MethodField?
 
-    enum MethodField: Hashable { case other, method, source }
+    enum MethodField: Hashable { case other, method, source, organization }
 
     var body: some View {
         @Bindable var draft = draft
@@ -342,13 +342,14 @@ struct TestMethodContent: View {
                 if let type = draft.testType {
                     MethodDetailsCard(type: type, draft: draft, suggestions: suggestions(for: type), focusedField: $focusedField, showValidation: showValidation)
                 }
+                OrganizationCard(draft: draft, focusedField: $focusedField)
             }
             .padding(.horizontal, FieldTheme.m)
             .padding(.bottom, FieldTheme.l)
         }
         .fieldScreen()
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle("Method")
+        .navigationTitle("Instruments/Methods")
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
             FlowFooter(step: 3, total: 6, actionTitle: "Enter Measurements", onDismissKeyboard: { focusedField = nil }) {
@@ -459,6 +460,35 @@ struct MethodDetailsCard: View {
             }
             .fieldCard()
         }
+    }
+}
+
+/// Optional organization or university, private to reviewers (schema 0.3.0 `collector_organization`).
+struct OrganizationCard: View {
+    let draft: ObservationDraft
+    let focusedField: FocusState<TestMethodContent.MethodField?>.Binding
+
+    var body: some View {
+        @Bindable var draft = draft
+        VStack(alignment: .leading, spacing: FieldTheme.s) {
+            HStack(spacing: FieldTheme.xs) {
+                Text("Organization or university").font(.subheadline.weight(.semibold))
+                Text("Optional").font(.caption).foregroundStyle(FieldTheme.inkMuted)
+            }
+            Text("If you are part of an organization or university, please list that here.")
+                .font(.footnote)
+                .foregroundStyle(FieldTheme.inkMuted)
+            TextField("Organization or university", text: $draft.organization)
+                .textInputAutocapitalization(.words)
+                .focused(focusedField, equals: .organization)
+                .padding(14)
+                .fieldInput(focused: focusedField.wrappedValue == .organization, invalid: draft.organizationProblem != nil)
+                .accessibilityIdentifier("method.organization")
+            if let problem = draft.organizationProblem {
+                Text(verbatim: problem).font(.caption.weight(.semibold)).foregroundStyle(FieldTheme.alert)
+            }
+        }
+        .fieldCard()
     }
 }
 
@@ -577,7 +607,7 @@ struct MeasurementsContent: View {
     }
 
     private var measurementsAreValid: Bool {
-        draft.measurementProblems.isEmpty && draft.visualObservationsComplete
+        draft.measurementProblems.isEmpty && draft.visualObservationsComplete && draft.observationContextProblem == nil
     }
 
     /// Entry order of the fields the collector can actually type into.
@@ -606,17 +636,24 @@ struct VisualObservationsCard: View {
     var body: some View {
         @Bindable var draft = draft
         VStack(alignment: .leading, spacing: FieldTheme.m) {
-            FieldSectionHeader(title: "Site observations", detail: "Choose Unknown when a condition was not observed.", isRequired: true)
+            FieldSectionHeader(title: "Visual inspection", detail: "Choose Unknown when a condition was not observed.", isRequired: true)
             choice("Weather Conditions", value: $draft.weatherCondition, choices: FieldObservationVocabulary.weather)
-            choice("Water Color", value: $draft.waterColor, choices: FieldObservationVocabulary.waterColor)
+            choice("Water Clarity", value: $draft.waterClarity, choices: FieldObservationVocabulary.waterClarity)
             choice("Flow Condition", value: $draft.flowCondition, choices: FieldObservationVocabulary.flow)
+            choice("Precipitation", value: $draft.precipitation, choices: FieldObservationVocabulary.precipitation)
+            CardDivider()
+            Text("Optional").font(.subheadline.weight(.semibold)).foregroundStyle(FieldTheme.inkMuted)
+            choice("Riparian Buffer", value: $draft.riparianBuffer, choices: FieldObservationVocabulary.riparianBuffer, blankTitle: "Not recorded")
+            AirTemperatureField(draft: draft)
         }.fieldCard()
     }
-    private func choice(_ title: String, value: Binding<String>, choices: [String]) -> some View {
+    /// A required choice shows "Choose…" until one is made; an optional one offers `blankTitle` to clear it,
+    /// so "not recorded" stays blank instead of becoming a value.
+    private func choice(_ title: String, value: Binding<String>, choices: [String], blankTitle: LocalizedStringKey = "Choose…") -> some View {
         VStack(alignment: .leading, spacing: FieldTheme.xs) {
             Text(title).font(.subheadline.weight(.semibold)).accessibilityHidden(true)
             Picker(title, selection: value) {
-                Text("Choose…").tag("")
+                Text(blankTitle).tag("")
                 ForEach(choices, id: \.self) { Text($0).tag($0) }
             }
             .pickerStyle(.menu)
@@ -624,6 +661,36 @@ struct VisualObservationsCard: View {
             .accessibilityLabel(title)
             .accessibilityIdentifier("observations.\(title)")
             .frame(minHeight: 44)
+        }
+    }
+}
+
+/// Optional air temperature, typed in °C or °F and kept exactly as entered (schema 0.3.0).
+struct AirTemperatureField: View {
+    let draft: ObservationDraft
+
+    var body: some View {
+        @Bindable var draft = draft
+        VStack(alignment: .leading, spacing: FieldTheme.xs) {
+            Text("Air temperature").font(.subheadline.weight(.semibold)).accessibilityHidden(true)
+            HStack(spacing: FieldTheme.s) {
+                TextField("Not measured", text: $draft.airTemperature)
+                    .keyboardType(.numbersAndPunctuation)
+                    .padding(12)
+                    .fieldInput(focused: false, invalid: draft.airTemperatureProblem != nil)
+                    .accessibilityLabel("Air temperature in \(draft.airTemperatureUnit.spokenName)")
+                    .accessibilityIdentifier("observations.airTemperature")
+                Picker("Air temperature unit", selection: $draft.airTemperatureUnit) {
+                    Text(MeasurementUnit.celsius.inlineSymbol).tag(MeasurementUnit.celsius)
+                    Text(MeasurementUnit.fahrenheit.inlineSymbol).tag(MeasurementUnit.fahrenheit)
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 120)
+                .accessibilityIdentifier("observations.airTemperatureUnit")
+            }
+            if let problem = draft.airTemperatureProblem {
+                Text(verbatim: problem).font(.caption.weight(.semibold)).foregroundStyle(FieldTheme.alert)
+            }
         }
     }
 }
@@ -663,8 +730,10 @@ struct MeasurementValidationBanner: View {
             NoticeBanner(title: "Clear Unsupported Value", message: "This draft holds a value for a measurement that is not collected in this release. Clear it before continuing.", systemImage: "exclamationmark.circle.fill", tone: .error)
         } else if let problem = draft.measurementProblems.first {
             NoticeBanner(title: "Check This Entry", verbatimMessage: problem.message, systemImage: "exclamationmark.circle.fill", tone: .error)
-        } else {
-            NoticeBanner(title: "Field Observations Required", message: "Choose weather, water color, and flow condition. Unknown is allowed.", systemImage: "exclamationmark.circle.fill", tone: .error)
+        } else if !draft.visualObservationsComplete {
+            NoticeBanner(title: "Visual Inspection Required", verbatimMessage: FieldObservationVocabulary.requiredMessage, systemImage: "exclamationmark.circle.fill", tone: .error)
+        } else if let problem = draft.observationContextProblem {
+            NoticeBanner(title: "Check This Entry", verbatimMessage: problem, systemImage: "exclamationmark.circle.fill", tone: .error)
         }
     }
 }
@@ -959,7 +1028,7 @@ struct NotesMediaContent: View {
                         .font(.subheadline)
                         .foregroundStyle(FieldTheme.inkMuted)
                 }
-                Text("Anything a reviewer should know.")
+                Text("Anything a reviewer should know, including any recent disturbances (construction, logging, spills, floods) or restoration practices (plantings, bank stabilization, fencing) near the stream.")
                     .font(.subheadline)
                     .foregroundStyle(FieldTheme.inkMuted)
             }
@@ -972,7 +1041,7 @@ struct NotesMediaContent: View {
                     .accessibilityLabel("Field notes")
                     .accessibilityIdentifier("notes.editor")
                 if draft.notes.isEmpty {
-                    Text("Weather, flow, water color or odor, recent rain, access issues…")
+                    Text("Sample appearance, odor, access issues, recent disturbances or restoration near the stream…")
                         .font(.body)
                         .foregroundStyle(Color(uiColor: .placeholderText))
                         .padding(.horizontal, 17)

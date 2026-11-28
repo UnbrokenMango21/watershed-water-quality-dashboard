@@ -26,7 +26,7 @@ struct WelcomeView: View {
                 }
                 VStack(alignment: .leading, spacing: FieldTheme.l) {
                     WelcomeStep(systemImage: "mappin.and.ellipse", title: "Choose a site", detail: "Select your monitoring site. If it is missing or misplaced, propose a location for review.")
-                    WelcomeStep(systemImage: "eye", title: "Collect field observations", detail: "Record the sampling time, GPS position, weather, water color, and flow. Unknown is an honest response.")
+                    WelcomeStep(systemImage: "eye", title: "Collect field observations", detail: "Record the sampling time, GPS position, weather, water clarity, flow, and precipitation. Unknown is an honest response.")
                     WelcomeStep(systemImage: "thermometer.medium", title: "Record measurements and notes", detail: "Enter the readings you took and any notes. Values you did not measure stay blank, never zero.")
                     WelcomeStep(systemImage: "testtube.2", title: "Complete lab analysis if needed", detail: "Save the field collection, then reopen the same record to add laboratory results with their method and analysis time.")
                     WelcomeStep(systemImage: "paperplane", title: "Submit for review", detail: "Review the record and submit it yourself. Nothing is submitted automatically.")

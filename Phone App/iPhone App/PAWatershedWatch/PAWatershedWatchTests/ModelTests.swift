@@ -36,6 +36,8 @@ final class ModelTests: XCTestCase {
         // pH is optional for every test type — a blank optional measurement never blocks submission.
         XCTAssertNoThrow(try draft.canonicalSnapshot())
         draft[valueFor: .ph] = "0"
+        // ORP is retired for new observations; a correction may still carry an earlier signed reading.
+        draft.isCorrection = true; draft.baseRevision = 1; draft.revisionNote = "Checked the meter export."
         draft[valueFor: .orp] = "-.5"
         let snapshot = try draft.canonicalSnapshot()
         XCTAssertEqual(snapshot.measurements.first { $0.parameterCode == "PH" }?.value, 0)
@@ -63,9 +65,14 @@ final class ModelTests: XCTestCase {
         draft[valueFor: .conductivity] = "0.35"
         XCTAssertTrue(draft.changeUnit(.millisiemensPerCentimeter, for: .conductivity))
         draft[valueFor: .conductivity] = "0.35"
-        draft[valueFor: .orp] = "-0.1224"
-        XCTAssertTrue(draft.changeUnit(.volts, for: .orp))
-        draft[valueFor: .orp] = "-0.1224"
+        draft[valueFor: .tds] = "0.21"
+        XCTAssertTrue(draft.changeUnit(.gramsPerLiter, for: .tds))
+        draft[valueFor: .tds] = "0.21"
+        // Schema 0.3.0 visual inspection and optional context, from the shared fixture input.
+        draft.weatherCondition = "Partly Cloudy"; draft.waterClarity = "Slightly turbid"
+        draft.flowCondition = "Normal"; draft.precipitation = "Light"; draft.riparianBuffer = "Good (51-75%)"
+        draft.airTemperatureUnit = .fahrenheit; draft.airTemperature = "59"
+        draft.organization = "Example Watershed Association"
         draft.notes = "Clear flow after overnight rain."
         let attachmentID = try XCTUnwrap(UUID(uuidString: "55555555-5555-4555-8555-555555555555"))
         draft.attachments = [AttachmentRecord(
@@ -81,7 +88,9 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(snapshot.measurements.first { $0.parameterCode == "PH" }?.id.uuidString.lowercased(), "f890767f-9220-5b4e-aafd-77f053f17390")
         XCTAssertEqual(snapshot.measurements.first { $0.parameterCode == "DO_MG_L" }?.id.uuidString.lowercased(), "3c684016-17ac-5891-ad9b-7280b67d9e6a")
         XCTAssertEqual(snapshot.measurements.first { $0.parameterCode == "CONDUCTIVITY_US_CM" }?.value, 350)
-        XCTAssertEqual(snapshot.measurements.first { $0.parameterCode == "ORP_MV" }?.value, -122.4)
+        XCTAssertEqual(snapshot.measurements.first { $0.parameterCode == "TDS_MG_L" }?.value, 210)
+        XCTAssertEqual(try XCTUnwrap(snapshot.airTempC), 15, accuracy: 0.0000001)
+        XCTAssertEqual(snapshot.schemaVersion, "0.3.0")
 
         let submission = FirebaseMapper.submission(snapshot, status: "SUBMITTED")
         let revision = FirebaseMapper.revision(snapshot, status: "SUBMITTED")
@@ -302,7 +311,8 @@ final class ModelTests: XCTestCase {
             draft.testType = testType
             XCTAssertEqual(draft.requiredMeasurements, [], "\(testType.contractValue) must keep numerical measurements optional")
             // Optional = every other parameter the production contract enables; planned parameters are hidden.
-            XCTAssertEqual(Set(draft.optionalMeasurements), Set(MeasurementKind.allCases.filter { $0.productionSpec.support == .fullySupported }))
+            // ORP is retired for new observations (schema 0.3.0); every other enabled kind is offered.
+            XCTAssertEqual(Set(draft.optionalMeasurements), Set(MeasurementKind.allCases.filter { $0.productionSpec.support == .fullySupported && !$0.retiredForNewObservations }))
         }
     }
 
@@ -348,9 +358,9 @@ final class ModelTests: XCTestCase {
         XCTAssertTrue(snapshot.measurements.isEmpty)
         XCTAssertEqual(snapshot.method, "In-situ / Field Instrument")
         XCTAssertTrue(FirebaseMapper.revision(snapshot, status: "DRAFT")["temp_c"] is NSNull)
-        draft.waterColor = ""
+        draft.waterClarity = ""
         XCTAssertThrowsError(try draft.canonicalSnapshot())
-        draft.waterColor = "Unknown"
+        draft.waterClarity = "Unknown"
         XCTAssertNoThrow(try draft.canonicalSnapshot())
     }
 
@@ -446,22 +456,22 @@ final class ModelTests: XCTestCase {
         let correction = completeDraft(id: legacy.submissionID, eventID: legacy.eventID, revisionID: UUID(), revisionNumber: 2, ownerUID: legacy.ownerUID)
         correction.isCorrection = true; correction.baseRevision = 1; correction.revisionNote = "Checked the meter export."
         let corrected = try correction.canonicalSnapshot()
-        XCTAssertEqual(corrected.schemaVersion, "0.2.0")
+        XCTAssertEqual(corrected.schemaVersion, "0.3.0")
         try store.persist(corrected, workflow: .resubmitted, sync: .waiting, note: correction.revisionNote)
         let queuedCorrection = try XCTUnwrap(store.snapshot(ownerUID: legacy.ownerUID, submissionID: legacy.submissionID))
-        XCTAssertEqual(FirebaseMapper.revision(queuedCorrection, status: "DRAFT")["schema_version"] as? String, "0.2.0")
+        XCTAssertEqual(FirebaseMapper.revision(queuedCorrection, status: "DRAFT")["schema_version"] as? String, "0.3.0")
         XCTAssertEqual(FirebaseMapper.measurement(try XCTUnwrap(queuedCorrection.measurements.first), in: queuedCorrection)["analysis_stage"] as? String, "FIELD")
     }
 
     /// New snapshots record the current contract, and a 0.2 snapshot persisted before the schema field
-    /// existed (it always carries a collection stage) still maps to 0.2.0.
+    /// existed (it always carries a collection stage) still maps to 0.2.0, never to the current 0.3.0.
     @MainActor
     func testNewSnapshotsRecordAndReplayTheCurrentContract() throws {
         let snapshot = try completeDraft().canonicalSnapshot()
-        XCTAssertEqual(snapshot.schemaVersion, "0.2.0")
+        XCTAssertEqual(snapshot.schemaVersion, "0.3.0")
         let decoded = try JSONDecoder().decode(CanonicalSnapshot.self, from: try JSONEncoder().encode(snapshot))
-        XCTAssertEqual(decoded.schemaVersion, "0.2.0")
-        XCTAssertEqual(FirebaseMapper.submission(decoded, status: "DRAFT")["schema_version"] as? String, "0.2.0")
+        XCTAssertEqual(decoded.schemaVersion, "0.3.0")
+        XCTAssertEqual(FirebaseMapper.submission(decoded, status: "DRAFT")["schema_version"] as? String, "0.3.0")
         XCTAssertEqual(FirebaseMapper.revision(decoded, status: "DRAFT")["collection_stage"] as? String, "READY_FOR_REVIEW")
         XCTAssertEqual(FirebaseMapper.measurement(try XCTUnwrap(decoded.measurements.first), in: decoded)["analysis_stage"] as? String, "FIELD")
 
@@ -471,6 +481,72 @@ final class ModelTests: XCTestCase {
         XCTAssertNil(earlierBuild.schemaVersion)
         XCTAssertEqual(earlierBuild.resolvedSchemaVersion, "0.2.0")
         XCTAssertEqual(FirebaseMapper.revision(earlierBuild, status: "DRAFT")["schema_version"] as? String, "0.2.0")
+        // A 0.2.0 replay keeps its own shape and never gains 0.3.0 keys.
+        for key in Self.schemaThreeRevisionKeys { XCTAssertNil(FirebaseMapper.revision(earlierBuild, status: "DRAFT")[key], key) }
+    }
+
+    static let schemaThreeRevisionKeys = ["water_clarity", "precipitation", "riparian_buffer", "air_temp_entered_value", "air_temp_entered_unit", "air_temp_c", "collector_organization"]
+
+    @MainActor
+    func testVisualInspectionUsesTheSupervisorVocabulariesAndNeverTranslatesOlderChoices() throws {
+        let draft = completeDraft()
+        XCTAssertTrue(draft.visualObservationsComplete)
+        XCTAssertEqual(FieldObservationVocabulary.weather, ["Sunny/Clear", "Partly Cloudy", "Cloudy", "Light Rain", "Heavy Rain", "Snow", "Unknown"])
+        let olderChoices: [(ObservationDraft) -> Void] = [
+            { $0.weatherCondition = "Clear" }, { $0.flowCondition = "Moderate" }, { $0.waterClarity = "" }, { $0.precipitation = "" },
+        ]
+        for change in olderChoices {
+            let candidate = completeDraft()
+            change(candidate)
+            XCTAssertFalse(candidate.visualObservationsComplete)
+            XCTAssertThrowsError(try candidate.canonicalSnapshot())
+        }
+        // Water Color from an earlier build is kept locally but never required or written under 0.3.0.
+        draft.waterColor = "Light Brown"
+        let revision = FirebaseMapper.revision(try draft.canonicalSnapshot(), status: "SUBMITTED")
+        XCTAssertTrue(revision["water_color"] is NSNull)
+        XCTAssertEqual(revision["water_clarity"] as? String, "Unknown")
+        XCTAssertEqual(revision["precipitation"] as? String, "Unknown")
+    }
+
+    @MainActor
+    func testOptionalSiteContextIsNullWhenBlankAndValidatedWhenPresent() throws {
+        let blank = FirebaseMapper.revision(try completeDraft().canonicalSnapshot(), status: "SUBMITTED")
+        for key in Self.schemaThreeRevisionKeys { XCTAssertNotNil(blank[key], "\(key) is written") }
+        for key in ["riparian_buffer", "air_temp_entered_value", "air_temp_entered_unit", "air_temp_c", "collector_organization"] {
+            XCTAssertTrue(blank[key] is NSNull, "\(key) stays null when not recorded")
+        }
+        let celsius = completeDraft()
+        celsius.airTemperature = "-12.5"; celsius.organization = "  Example Watershed Association  "; celsius.riparianBuffer = "Poor (<25%)"
+        let snapshot = try celsius.canonicalSnapshot()
+        XCTAssertEqual(snapshot.airTempC, -12.5)
+        XCTAssertEqual(snapshot.airTemperatureEnteredUnit, "C")
+        XCTAssertEqual(snapshot.collectorOrganization, "Example Watershed Association")
+        XCTAssertEqual(snapshot.riparianBuffer, "Poor (<25%)")
+        let invalidChanges: [(ObservationDraft) -> Void] = [
+            { $0.airTemperature = "51" }, { $0.airTemperature = "warm" },
+            { $0.airTemperatureUnit = .fahrenheit; $0.airTemperature = "130" }, { $0.riparianBuffer = "Mostly trees" },
+            { $0.organization = String(repeating: "x", count: 201) },
+        ]
+        for change in invalidChanges {
+            let invalid = completeDraft()
+            change(invalid)
+            XCTAssertThrowsError(try invalid.canonicalSnapshot())
+            XCTAssertFalse(invalid.blockingIssues.isEmpty)
+        }
+    }
+
+    @MainActor
+    func testORPIsNotOfferedForNewObservationsButCarriesForwardInACorrection() throws {
+        let draft = completeDraft()
+        XCTAssertFalse(draft.optionalMeasurements.contains(.orp))
+        draft[valueFor: .orp] = "-.5"
+        XCTAssertTrue(draft.optionalMeasurements.contains(.orp), "an existing value stays visible so it can be cleared")
+        XCTAssertNotNil(draft.measurementProblem(for: .orp))
+        XCTAssertThrowsError(try draft.canonicalSnapshot())
+        draft.isCorrection = true; draft.baseRevision = 1; draft.revisionNote = "Checked the meter export."
+        XCTAssertNil(draft.measurementProblem(for: .orp))
+        XCTAssertEqual(try draft.canonicalSnapshot().measurements.first { $0.parameterCode == "ORP_MV" }?.value, -0.5)
     }
 
     /// A laboratory instrument is trimmed like its method; whitespace alone records no instrument, and
@@ -659,7 +735,8 @@ final class ModelTests: XCTestCase {
     @MainActor
     private static func preUpgradeSnapshot(from current: CanonicalSnapshot) throws -> CanonicalSnapshot {
         var object = try XCTUnwrap(JSONSerialization.jsonObject(with: try JSONEncoder().encode(current)) as? [String: Any])
-        for key in ["schemaVersion", "collectionStage", "weatherCondition", "waterColor", "flowCondition"] { object.removeValue(forKey: key) }
+        for key in ["schemaVersion", "collectionStage", "weatherCondition", "waterColor", "flowCondition", "waterClarity", "precipitation",
+                    "riparianBuffer", "airTemperatureEnteredValue", "airTemperatureEnteredUnit", "airTempC", "collectorOrganization"] { object.removeValue(forKey: key) }
         object["measurements"] = try XCTUnwrap(object["measurements"] as? [[String: Any]]).map { measurement in
             measurement.filter { !["analysisStage", "analysisMethod", "analysisInstrument", "analyzedAt", "fieldExceptionReason"].contains($0.key) }
         }
@@ -672,7 +749,7 @@ final class ModelTests: XCTestCase {
         draft.site = Site(id: "SITE-TEST-001", name: "Spring Creek at Houserville Road Bridge", county: "Centre County", watershed: "Spring Creek", latitude: 40.79, longitude: -77.86)
         draft.date = Date(timeIntervalSince1970: 1_754_684_200)
         draft.collector = "Maya Chen"
-        draft.weatherCondition = "Unknown"; draft.waterColor = "Unknown"; draft.flowCondition = "Unknown"
+        draft.weatherCondition = "Unknown"; draft.waterClarity = "Unknown"; draft.flowCondition = "Unknown"; draft.precipitation = "Unknown"
         draft.latitude = 40.7934; draft.longitude = -77.86; draft.accuracyMeters = 4.2; draft.gpsState = .good
         draft.testType = testType
         if testType == .other { draft.testTypeOther = "Custom protocol" }
@@ -692,7 +769,7 @@ final class ModelTests: XCTestCase {
         draft.site = Site(id: "SITE-TEST-001", name: "Spring Creek at Houserville Road Bridge", county: "Centre County", watershed: "Spring Creek", latitude: 40.79, longitude: -77.86)
         draft.date = Date(timeIntervalSince1970: 1_754_684_200)
         draft.collector = "Maya Chen"
-        draft.weatherCondition = "Unknown"; draft.waterColor = "Unknown"; draft.flowCondition = "Unknown"
+        draft.weatherCondition = "Unknown"; draft.waterClarity = "Unknown"; draft.flowCondition = "Unknown"; draft.precipitation = "Unknown"
         draft.latitude = 40.7934; draft.longitude = -77.86; draft.accuracyMeters = 4.2; draft.gpsState = .good
         draft.testType = .fieldInstrument
         draft.method = "Calibrated multiparameter field meter"

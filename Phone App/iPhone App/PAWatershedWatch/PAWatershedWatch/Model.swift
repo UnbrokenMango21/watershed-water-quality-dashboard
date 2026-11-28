@@ -209,10 +209,20 @@ struct Site: Identifiable, Hashable {
 
 /// How an observation was measured. Display labels are plain language; the stored value is always
 /// `contractValue`, which the Firestore rules and validation engine enumerate exactly.
+/// Visual inspection choices for new observations (schema 0.3.0, supervisor email 2026-10-20). They mirror
+/// `config/collection_protocol.json` `visualObservationsBySchema["0.3.0"]` and the Android client exactly.
+/// Earlier values are never translated: an older choice that is not in these lists must be chosen again.
 enum FieldObservationVocabulary {
-    static let weather = ["Clear", "Partly Cloudy", "Cloudy", "Overcast", "Light Rain", "Heavy Rain", "Snow", "Windy", "Other", "Unknown"]
-    static let waterColor = ["Clear", "Light Brown", "Dark Brown", "Greenish", "Turbid/Murky", "Other", "Unknown"]
-    static let flow = ["No Visible Flow", "Low", "Moderate", "High", "Unknown"]
+    static let weather = ["Sunny/Clear", "Partly Cloudy", "Cloudy", "Light Rain", "Heavy Rain", "Snow", "Unknown"]
+    static let waterClarity = ["Clear", "Slightly turbid", "Turbid/muddy", "Highly opaque", "Unknown"]
+    static let flow = ["Dry", "Low", "Normal", "High", "Unknown"]
+    static let precipitation = ["None", "Light", "Heavy", "Unknown"]
+    /// Optional; blank means not recorded.
+    static let riparianBuffer = ["Excellent (>75% cover)", "Good (51-75%)", "Fair (25-50%)", "Poor (<25%)"]
+    static let requiredMessage = "Choose weather, water clarity, flow condition, and precipitation. Unknown is allowed."
+    static let organizationMaxLength = 200
+    /// Engineering validity bound for air temperature in °C (`config/validation_rules.json` `airTemperature`).
+    static let airTemperatureRangeC: ClosedRange<Double> = -45...50
 }
 
 struct AnalysisProvenance: Codable, Hashable {
@@ -449,6 +459,8 @@ enum MeasurementKind: String, CaseIterable, Identifiable, Hashable, Codable {
     }
 
     var needsAnalysisProvenance: Bool { [.chloride, .sulfate, .nitrate, .phosphate].contains(self) }
+    /// No longer collected for new observations from schema 0.3.0 (supervisor email 2026-10-20).
+    var retiredForNewObservations: Bool { self == .orp }
 
     var defaultUnit: MeasurementUnit { unitOptions[0] }
 
@@ -576,6 +588,8 @@ struct ObservationRecord: Identifiable, Hashable {
     var validation: ValidationSummary? = nil
     var validationFlags: [ValidationFlag] = []
     var weatherCondition = "", waterColor = "", flowCondition = ""
+    var waterClarity = "", precipitation = "", riparianBuffer = "", airTemperature = "", organization = ""
+    var airTemperatureUnit: MeasurementUnit = .celsius
 
     var hasAudio: Bool { attachments.contains(where: \.isAudio) }
 }
@@ -599,8 +613,17 @@ final class ObservationDraft {
     var testType: TestType? { didSet { touch() } }
     var testTypeOther = "" { didSet { touch() } }
     var weatherCondition = "" { didSet { touch() } }
+    /// Schema 0.2.0 only; kept so a draft saved by an earlier build loads, never written from 0.3.0.
     var waterColor = "" { didSet { touch() } }
     var flowCondition = "" { didSet { touch() } }
+    var waterClarity = "" { didSet { touch() } }
+    var precipitation = "" { didSet { touch() } }
+    var riparianBuffer = "" { didSet { touch() } }
+    /// Optional air temperature exactly as typed, in Celsius or Fahrenheit.
+    var airTemperature = "" { didSet { touch() } }
+    var airTemperatureUnit: MeasurementUnit = .celsius { didSet { touch() } }
+    /// Optional organization or university, private to reviewers.
+    var organization = "" { didSet { touch() } }
     var collectionStage: CollectionStage = .draft { didSet { touch() } }
     var labResultsPending = false { didSet { touch() } }
     var analysisDetails: [MeasurementKind: AnalysisProvenance] = [:] { didSet { touch() } }
@@ -609,8 +632,30 @@ final class ObservationDraft {
 
     var visualObservationsComplete: Bool {
         FieldObservationVocabulary.weather.contains(weatherCondition)
-            && FieldObservationVocabulary.waterColor.contains(waterColor)
+            && FieldObservationVocabulary.waterClarity.contains(waterClarity)
             && FieldObservationVocabulary.flow.contains(flowCondition)
+            && FieldObservationVocabulary.precipitation.contains(precipitation)
+    }
+
+    /// Why the optional air temperature cannot be recorded, or nil when blank or acceptable (matches Android).
+    var airTemperatureProblem: String? {
+        let raw = airTemperature.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else { return nil }
+        guard let value = Double(raw), value.isFinite else { return "Air temperature must be a number." }
+        let celsius = airTemperatureUnit.convert(value, to: .celsius)
+        return FieldObservationVocabulary.airTemperatureRangeC.contains(celsius) ? nil : "Air temperature must be between -45 and 50 °C."
+    }
+
+    /// Optional riparian buffer and air temperature on the Measurements step, or nil (matches Android).
+    var observationContextProblem: String? {
+        if !riparianBuffer.isEmpty && !FieldObservationVocabulary.riparianBuffer.contains(riparianBuffer) { return "Choose a riparian buffer class, or leave it blank." }
+        return airTemperatureProblem
+    }
+
+    /// Optional organization on the Instruments/Methods step, or nil (matches Android).
+    var organizationProblem: String? {
+        organization.trimmingCharacters(in: .whitespacesAndNewlines).count > FieldObservationVocabulary.organizationMaxLength
+            ? "Keep the organization to \(FieldObservationVocabulary.organizationMaxLength) characters or fewer." : nil
     }
     var canonicalMethod: String { testType == .other ? testTypeOther.trimmingCharacters(in: .whitespacesAndNewlines) : (method.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? testType?.contractValue ?? "" : method.trimmingCharacters(in: .whitespacesAndNewlines)) }
     var canonicalInstrument: String { testType == .other ? testTypeOther.trimmingCharacters(in: .whitespacesAndNewlines) : instrument.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -650,10 +695,12 @@ final class ObservationDraft {
     /// Optional measurements the production contract enables. A parameter that is not enabled is never
     /// shown to collectors — unless an older draft already holds a value for it, in which case the row
     /// stays visible so the collector can clear it (it cannot be submitted).
+    /// Retired parameters (ORP from 0.3.0) follow the same rule: shown only while this draft holds a value,
+    /// for example a correction carrying an earlier reading forward.
     var optionalMeasurements: [MeasurementKind] {
         MeasurementKind.allCases.filter { kind in
             guard !requiredMeasurements.contains(kind) else { return false }
-            return kind.productionSpec.support == .fullySupported
+            return (kind.productionSpec.support == .fullySupported && !kind.retiredForNewObservations)
                 || !values[kind, default: ""].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
     }
@@ -1083,7 +1130,12 @@ final class AppModel {
         correction.site = record.site
         correction.date = record.date
         correction.collector = record.collector
-        correction.weatherCondition = record.weatherCondition; correction.waterColor = record.waterColor; correction.flowCondition = record.flowCondition
+        // Only a choice whose label is in the current vocabulary carries over; older choices are never
+        // translated and must be chosen again (`visualObservationsComplete`).
+        correction.weatherCondition = FieldObservationVocabulary.weather.contains(record.weatherCondition) ? record.weatherCondition : ""
+        correction.flowCondition = FieldObservationVocabulary.flow.contains(record.flowCondition) ? record.flowCondition : ""
+        correction.waterClarity = record.waterClarity; correction.precipitation = record.precipitation; correction.riparianBuffer = record.riparianBuffer
+        correction.airTemperature = record.airTemperature; correction.airTemperatureUnit = record.airTemperatureUnit; correction.organization = record.organization
         correction.latitude = record.latitude
         correction.longitude = record.longitude
         correction.accuracyMeters = record.accuracyMeters
