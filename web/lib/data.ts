@@ -24,11 +24,14 @@ import {
   where,
   type DocumentSnapshot,
   type Firestore,
+  type QueryDocumentSnapshot,
   type QuerySnapshot,
 } from 'firebase/firestore';
 
+import { APPROVED_STATUSES, isApprovedRevision, type ExportRecord, type ExportScope } from './csvExport.mjs';
 import { clientDb } from './firebase-client';
 import { toDate } from './format';
+import { SITE_HISTORY_MAX_SUBMISSIONS, siteHistoryQuery } from './siteHistory.mjs';
 import type { QueuePage, QueueQueryOptions, ReviewerDisplayProfile } from './queue-types';
 import type {
   AttachmentDoc,
@@ -68,6 +71,18 @@ async function fetchRevision(
   return docData<RevisionDoc>(await getDoc(doc(db, 'submissions', submissionId, 'revisions', revisionId)));
 }
 
+async function fetchCollectorProfile(db: Firestore, uid: string): Promise<ReviewerDisplayProfile | null> {
+  if (!uid) return null;
+  try {
+    const profile = docData<ReviewerDisplayProfile>(await getDoc(doc(db, 'reviewerDisplayProfiles', uid)));
+    return profile?.identity_verified === true && profile.uid === uid && typeof profile.display_name === 'string' && profile.display_name.trim()
+      ? profile : null;
+  } catch {
+    // A missing/denied projection remains unavailable; never infer identity verification from a name.
+    return null;
+  }
+}
+
 /**
  * Bounded queue/history pages. Document-ID ordering preserves legacy records that lack dates;
  * date sorting/filtering applies to loaded rows and the screen states that scope explicitly.
@@ -94,17 +109,7 @@ export async function fetchQueue(options: QueueQueryOptions = {}): Promise<Queue
   const selected = snapshot.docs.slice(0, pageSize);
   const sites = new Map<string, Promise<SiteDoc | null>>();
   const profiles = new Map<string, Promise<ReviewerDisplayProfile | null>>();
-  async function collectorProfile(uid: string): Promise<ReviewerDisplayProfile | null> {
-    if (!uid) return null;
-    try {
-      const profile = docData<ReviewerDisplayProfile>(await getDoc(doc(db, 'reviewerDisplayProfiles', uid)));
-      return profile?.identity_verified === true && profile.uid === uid && typeof profile.display_name === 'string' && profile.display_name.trim()
-        ? profile : null;
-    } catch {
-      // A missing/denied projection remains unavailable; never infer identity verification from a name.
-      return null;
-    }
-  }
+  const collectorProfile = (uid: string) => fetchCollectorProfile(db, uid);
   const rows = await Promise.all(selected.map(async submissionSnapshot => {
     const raw = { ...(submissionSnapshot.data() as object) } as SubmissionDoc;
     const submission = { ...raw, submission_id: raw.submission_id ?? submissionSnapshot.id };
@@ -157,4 +162,158 @@ export async function fetchSubmissionDetail(submissionId: string): Promise<Submi
       (a, b) => (toDate(a.occurred_at)?.valueOf() ?? 0) - (toDate(b.occurred_at)?.valueOf() ?? 0),
     ),
   };
+}
+
+/* ------------------------------------------------ site history and export */
+
+/** Runs `task` over `items` with at most `width` reads in flight, preserving order. */
+async function mapLimit<T, R>(items: T[], width: number, task: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await task(items[index]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(width, items.length) }, worker));
+  return results;
+}
+
+const READ_WIDTH = 8;
+
+/**
+ * Pages through `submissions` by document ID under the given filters. Document-ID ordering keeps
+ * legacy records that lack dates; `max` bounds the number of submissions loaded.
+ */
+async function pageSubmissions(
+  db: Firestore,
+  filters: QueryConstraint[],
+  { pageSize = 100, max = Number.POSITIVE_INFINITY, onPage }: { pageSize?: number; max?: number; onPage?: (loaded: number) => void } = {},
+): Promise<{ docs: QueryDocumentSnapshot[]; truncated: boolean }> {
+  const docs: QueryDocumentSnapshot[] = [];
+  let cursor: QueryDocumentSnapshot | null = null;
+  for (;;) {
+    const constraints: QueryConstraint[] = [...filters, orderBy(documentId(), 'asc')];
+    if (cursor) constraints.push(startAfter(cursor));
+    constraints.push(limit(pageSize + 1));
+    const snapshot = await getDocs(query(collection(db, 'submissions'), ...constraints));
+    const page = snapshot.docs.slice(0, pageSize);
+    docs.push(...page);
+    onPage?.(docs.length);
+    if (snapshot.docs.length <= pageSize) return { docs, truncated: false };
+    if (docs.length >= max) return { docs, truncated: true };
+    cursor = page.at(-1) ?? null;
+  }
+}
+
+interface RecordCaches {
+  sites: Map<string, Promise<SiteDoc | null>>;
+  profiles: Map<string, Promise<ReviewerDisplayProfile | null>>;
+}
+
+function cached<T>(map: Map<string, Promise<T>>, key: string, load: () => Promise<T>): Promise<T> {
+  if (!map.has(key)) map.set(key, load());
+  return map.get(key)!;
+}
+
+/**
+ * One submission with its revisions and their measurements. `revisions: 'approved'` loads only the
+ * current human-approved revision (none when the submission is not approved); `'all'` loads every
+ * stored revision. A failed read fails the whole load rather than returning an incomplete record.
+ */
+async function loadRecord(
+  db: Firestore,
+  snapshot: QueryDocumentSnapshot,
+  revisions: 'approved' | 'all',
+  caches: RecordCaches,
+): Promise<ExportRecord> {
+  const raw = { ...(snapshot.data() as object) } as SubmissionDoc;
+  const submission: SubmissionDoc = { ...raw, submission_id: raw.submission_id ?? snapshot.id };
+  const [site, collectorProfile] = await Promise.all([
+    cached(caches.sites, submission.site_id ?? '', () => fetchSite(db, submission.site_id)),
+    cached(caches.profiles, submission.collector_user_id ?? '', () => fetchCollectorProfile(db, submission.collector_user_id)),
+  ]);
+  let revisionDocs: RevisionDoc[];
+  if (revisions === 'approved') {
+    const approvedId = submission.current_revision_id;
+    const revision = isApprovedRevision(submission, approvedId) ? await fetchRevision(db, submission.submission_id, approvedId) : null;
+    revisionDocs = revision ? [{ ...revision, revision_id: revision.revision_id ?? approvedId }] : [];
+  } else {
+    const snapshotRevisions = await getDocs(collection(db, 'submissions', submission.submission_id, 'revisions'));
+    revisionDocs = snapshotRevisions.docs.map(d => {
+      const data = { ...(d.data() as object) } as RevisionDoc;
+      return { ...data, revision_id: data.revision_id ?? d.id };
+    });
+  }
+  const withMeasurements = await Promise.all(revisionDocs.map(async revision => ({
+    revision,
+    measurements: allData<MeasurementDoc>(await getDocs(collection(db, 'submissions', submission.submission_id, 'revisions', revision.revision_id, 'measurements'))),
+  })));
+  return {
+    submission,
+    site,
+    collectorProfile,
+    revisions: withMeasurements.sort((a, b) => (a.revision.revision_no ?? 0) - (b.revision.revision_no ?? 0)),
+  };
+}
+
+export interface SiteHistoryResult {
+  siteId: string;
+  site: SiteDoc | null;
+  records: ExportRecord[];
+  /** True when the site has more than SITE_HISTORY_MAX_SUBMISSIONS submissions; only that many loaded. */
+  truncated: boolean;
+}
+
+/**
+ * Every submission recorded for one site, with every stored revision and its measurements. Read-only,
+ * under the reviewer's own credentials and firebase/firestore.rules.
+ */
+export async function fetchSiteHistory(siteId: string): Promise<SiteHistoryResult> {
+  const db = clientDb();
+  const plan = siteHistoryQuery(siteId);
+  const filter = plan.where[0];
+  const caches: RecordCaches = { sites: new Map(), profiles: new Map() };
+  const [site, { docs, truncated }] = await Promise.all([
+    cached(caches.sites, filter.value, () => fetchSite(db, filter.value)),
+    pageSubmissions(db, [where(filter.field, filter.op, filter.value)], { pageSize: plan.pageSize, max: SITE_HISTORY_MAX_SUBMISSIONS }),
+  ]);
+  const records = await mapLimit(docs, READ_WIDTH, snapshot => loadRecord(db, snapshot, 'all', caches));
+  return { siteId: filter.value, site, records, truncated };
+}
+
+export interface ExportProgress {
+  phase: 'submissions' | 'records';
+  loaded: number;
+  total: number | null;
+}
+
+/**
+ * Records for the private supervisor export. `approved` loads each submission's current
+ * human-approved revision; `all` loads every stored revision. An optional site ID narrows the read
+ * to that site. Every read is a client read that firebase/firestore.rules allow only for an active
+ * QC_REVIEWER or ADMIN.
+ */
+export async function fetchExportRecords({
+  scope,
+  siteId = '',
+  onProgress,
+}: { scope: ExportScope; siteId?: string; onProgress?: (progress: ExportProgress) => void }): Promise<ExportRecord[]> {
+  const db = clientDb();
+  const site = siteId.trim();
+  const filters: QueryConstraint[] = site
+    ? [where(siteHistoryQuery(site).where[0].field, '==', site)]
+    : scope === 'approved' ? [where('status', 'in', APPROVED_STATUSES)] : [];
+  const { docs } = await pageSubmissions(db, filters, {
+    onPage: loaded => onProgress?.({ phase: 'submissions', loaded, total: null }),
+  });
+  const caches: RecordCaches = { sites: new Map(), profiles: new Map() };
+  let done = 0;
+  return mapLimit(docs, READ_WIDTH, async snapshot => {
+    const record = await loadRecord(db, snapshot, scope === 'approved' ? 'approved' : 'all', caches);
+    done += 1;
+    onProgress?.({ phase: 'records', loaded: done, total: docs.length });
+    return record;
+  });
 }

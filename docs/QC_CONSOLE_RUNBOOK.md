@@ -179,6 +179,29 @@ reason and moves to `NEEDS_CORRECTION`; Reject requires a reason and moves to
 by the same reviewer with the same normalized reason is successful and writes no
 second audit event.
 
+## Site history and supervisor export
+
+`/review/sites/{siteId}` lists every submission and every stored revision for one site,
+newest collection first, with status, the collector name the queue already shows, the
+stored canonical readings and a link to each record. Open it from a record with
+**All submissions for this site**. It is read-only.
+
+`/export` (app bar **Data export**) downloads a private CSV for QC reviewers and
+administrators: approved records only (the current human-approved revision, matching the
+publisher's eligibility check) or all revisions with status columns, for all sites or one.
+The site history page offers the same two downloads for its site. One row per reading,
+with canonical value and unit, entered value and unit, analysis stage and time, site and
+dates. Account IDs, reviewer comments, free-text notes and messages are omitted. Text
+cells starting with `=`, `+`, `-`, `@`, tab or carriage return are prefixed with an
+apostrophe.
+
+Both features are client reads under `firebase/firestore.rules`: a `site_id` equality
+or `status in [...]` filter paged by document ID, plus per-submission `revisions` and
+`measurements` reads. The rules already restrict these to an active `QC_REVIEWER` or
+`ADMIN`, proven by the rules suite; no rule change or composite index is needed. The CSV
+is built in the browser, so no new server route exists. Treat downloaded files as
+private research data.
+
 ## Development deployment
 
 The intended host is Firebase App Hosting because this is a dynamic Next.js app

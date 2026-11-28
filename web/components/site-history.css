@@ -1,0 +1,15 @@
+.site-history-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.site-history-stats { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0 0 16px; }
+.site-history-stats div { display: grid; gap: 2px; }
+.reading-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--fs-sm); }
+.reading-list li { white-space: nowrap; }
+.reading-list .reading-label { color: var(--text-muted); margin-right: 5px; }
+.site-history-table td, .site-history-table th { vertical-align: top; }
+.site-history-table .history-open { white-space: nowrap; font-weight: 500; color: var(--brand-700); }
+.export-form { display: grid; gap: 14px; max-width: 640px; }
+.export-form fieldset { border: 1px solid var(--border); border-radius: var(--r-sm); padding: 10px 14px 12px; margin: 0; }
+.export-form legend { font-weight: 600; padding: 0 4px; }
+.export-form .radio-row { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; }
+.export-form .radio-row input { margin-top: 4px; }
+.export-form select { min-height: 40px; padding: 7px 8px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; max-width: 100%; }
+.export-columns { font-size: var(--fs-sm); color: var(--text-muted); overflow-wrap: anywhere; }
