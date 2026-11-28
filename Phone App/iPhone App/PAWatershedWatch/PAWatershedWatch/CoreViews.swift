@@ -31,7 +31,7 @@ struct HomeView: View {
             .padding(.bottom, FieldTheme.xl)
         }
         .fieldScreen()
-        .navigationTitle("PA Watershed Watch")
+        .navigationTitle("Watershed Watch")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { AccountToolbarButton(model: model) }
         .alert("Start New Observation?", isPresented: $confirmNewObservation) {

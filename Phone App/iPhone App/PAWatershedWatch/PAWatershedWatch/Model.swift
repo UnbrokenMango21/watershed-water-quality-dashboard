@@ -1264,7 +1264,7 @@ final class AppModel {
         if let code = AuthErrorCode(rawValue: nsError.code) {
             switch code {
             case .accountExistsWithDifferentCredential, .credentialAlreadyInUse:
-                return "This email already has a PA Watershed Watch account that uses a password. Sign in with your email and password instead."
+                return "This email already has a Watershed Watch account that uses a password. Sign in with your email and password instead."
             case .userDisabled:
                 return "This account is disabled. Contact your watershed program administrator."
             default: break

@@ -146,7 +146,7 @@ struct AccountView: View {
                     Button("Done") { dismiss() }
                 }
             }
-            .alert("Sign out of PA Watershed Watch?", isPresented: $confirmSignOut) {
+            .alert("Sign out of Watershed Watch?", isPresented: $confirmSignOut) {
                 Button("Sign Out", role: .destructive) { model.signOut() }
                 Button("Cancel", role: .cancel) { }
             } message: {

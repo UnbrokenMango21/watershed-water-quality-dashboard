@@ -15,7 +15,7 @@ struct WelcomeView: View {
             VStack(alignment: .leading, spacing: FieldTheme.xl) {
                 VStack(alignment: .leading, spacing: FieldTheme.m) {
                     WatershedMark(size: 76)
-                    Text("PA Watershed Watch")
+                    Text("Watershed Watch")
                         .font(.largeTitle.bold())
                         .foregroundStyle(FieldTheme.hemlock)
                         .accessibilityAddTraits(.isHeader)
@@ -108,7 +108,7 @@ struct AuthenticationView: View {
                 HStack(spacing: FieldTheme.m) {
                     WatershedMark(size: 52)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("PA Watershed Watch")
+                        Text("Watershed Watch")
                             .font(.title2.bold())
                             .foregroundStyle(FieldTheme.hemlock)
                         Text(mode == .signIn ? "Sign in to collect observations" : "Create your collector account")
