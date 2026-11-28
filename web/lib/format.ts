@@ -146,6 +146,7 @@ const UNIT_LABELS: Record<string, string> = {
   'ft3-s': 'ft³/s (cfs)',
   'gal-min': 'US gal/min',
   'm3/s': 'm³/s',
+  degC: '°C',
 };
 
 export function formatUnit(value: Nullable<string>): string {

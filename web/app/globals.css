@@ -888,6 +888,15 @@ textarea:focus-visible {
   color: var(--border-strong);
 }
 
+.record-site-link a {
+  color: var(--brand-700);
+  font-weight: 500;
+  text-underline-offset: 3px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+
 .record-tools {
   margin-left: auto;
   display: flex;
@@ -2651,6 +2660,22 @@ textarea:disabled {
   .appbar {
     padding: 0 10px 0 12px;
     gap: 10px;
+  }
+
+  /* Reviewer links scroll sideways on a narrow bar instead of overlapping the brand. */
+  .appbar .brand {
+    flex: none;
+  }
+
+  .appbar-actions {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .appbar-actions .btn {
+    white-space: nowrap;
+    flex: none;
   }
 
   .brand-text span {
