@@ -195,6 +195,8 @@ interface CollaborationRepository {
     suspend fun sendCollectorComment(submissionId: String, revisionId: String, messageId: String, text: String): Result<Unit>
     suspend fun proposeCoordinates(request: CoordinateProposalRequest): Result<ProposalStatus>
     fun observeProposals(uid: String, onChange: (List<CoordinateProposal>) -> Unit, onError: (String) -> Unit): AutoCloseable
+    /** Server deletes the account and drafts and keeps submitted science without the person's name. */
+    suspend fun deleteAccount(): Result<Unit>
 }
 
 class FirebaseCollaborationRepository(
@@ -242,6 +244,8 @@ class FirebaseCollaborationRepository(
             }
         return AutoCloseable { registration.remove() }
     }
+
+    override suspend fun deleteAccount(): Result<Unit> = call("deleteMyAccount", mapOf("confirm" to "DELETE")).map { }
 
     private suspend fun call(name: String, data: Map<String, Any?>): Result<Any?> = runCatching {
         try {
