@@ -2,19 +2,21 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { DashboardObservationSeriesPoint, DashboardParameter, DashboardSite, LatestSiteCondition } from "@/lib/data/DashboardDataSource";
+import type { DashboardObservationRecord, DashboardObservationSeriesPoint, DashboardParameter, DashboardSite, LatestSiteCondition } from "@/lib/data/DashboardDataSource";
 import { ArcgisDashboardDataSource } from "@/lib/data/ArcgisDashboardDataSource";
 import { productionArcgisViews } from "@/lib/data/productionResources";
 import { mockDashboardDataSource } from "@/lib/data/MockDashboardDataSource";
 import { ChartPanel } from "./dashboard/ChartPanel";
 import { exportSeriesCsv } from "./dashboard/exportCsv";
 import { MapSurface } from "./dashboard/MapSurface";
+import { NetworkCharts, type NetworkChartsStatus } from "./dashboard/NetworkCharts";
 import type { RecordsPhase } from "./dashboard/MapLoadVeil";
 import { SiteBrowser } from "./dashboard/SiteBrowser";
 import { SiteDetail } from "./dashboard/SiteDetail";
 import { CalciteIcon, formatShortDate, parameterDefinitions, rangeStart, type MobileView, type RangeName } from "./dashboard/dashboard-utils";
 
-type DataSubview = "readings" | "series";
+type DataSubview = "readings" | "series" | "charts";
+type CenterView = "map" | "charts";
 const NO_WATERSHED = "__none__";
 
 /** The public dashboard. `embedded` hides its own brand and links when it sits under the site header. */
@@ -32,6 +34,12 @@ export function DashboardShell({ embedded = false }: { embedded?: boolean } = {}
   const [loadingSites, setLoadingSites] = useState(true);
   const [mobileView, setMobileView] = useState<MobileView>("map");
   const [dataSubview, setDataSubview] = useState<DataSubview>("readings");
+  // Desktop: the center column shows the map with the site time series, or the network charts.
+  const [centerView, setCenterView] = useState<CenterView>("map");
+  // Network observations load the first time the charts are opened, not with the map.
+  const [networkRequested, setNetworkRequested] = useState(false);
+  const [networkRecords, setNetworkRecords] = useState<DashboardObservationRecord[]>([]);
+  const [networkStatus, setNetworkStatus] = useState<NetworkChartsStatus>("loading");
 
   const demoMode = process.env.NEXT_PUBLIC_DASHBOARD_DATA_MODE === "demo";
   const productionDataConfigured = true;
@@ -108,6 +116,31 @@ export function DashboardShell({ embedded = false }: { embedded?: boolean } = {}
     return () => { cancelled = true; };
   }, [activeParameter, source, selectedSiteId, retry]);
 
+  useEffect(() => {
+    if (!networkRequested || !source || loadingSites || dataError) return;
+    if (sites.length === 0) { setNetworkRecords([]); setNetworkStatus("empty"); return; }
+    let cancelled = false;
+    setNetworkStatus("loading");
+    void source.listObservations().then((records) => {
+      if (cancelled) return;
+      if (records.some((record) => !sites.some((site) => site.id === record.siteId))) throw new Error("A public observation references an unavailable public site.");
+      setNetworkRecords(records);
+      setNetworkStatus(records.length ? "ready" : "empty");
+    }).catch((error: unknown) => {
+      if (cancelled) return;
+      console.warn("Public network observations failed closed:", error);
+      setNetworkRecords([]);
+      setNetworkStatus("error");
+    });
+    return () => { cancelled = true; };
+  }, [networkRequested, source, loadingSites, dataError, sites, retry]);
+  const networkView: NetworkChartsStatus = loadingSites ? "loading" : dataError || !source ? "error" : networkStatus;
+  const openCharts = useCallback(() => { setNetworkRequested(true); setCenterView("charts"); }, []);
+  const showDataSubview = useCallback((view: DataSubview) => {
+    if (view === "charts") setNetworkRequested(true);
+    setDataSubview(view);
+  }, []);
+
   const visibleSeries = useMemo(() => {
     const start = rangeStart(activeRange, series.map((point) => point.observedAt));
     return series.filter((point) => Date.parse(point.observedAt) >= start);
@@ -153,6 +186,10 @@ export function DashboardShell({ embedded = false }: { embedded?: boolean } = {}
             </Link>
           )}
           <h1 className="dashboard-title">Public dashboard</h1>
+          <div className="center-view-tabs" role="group" aria-label="Dashboard view">
+            <button type="button" className={centerView === "map" ? "active" : ""} aria-pressed={centerView === "map"} onClick={() => setCenterView("map")}>Map</button>
+            <button type="button" className={centerView === "charts" ? "active" : ""} aria-pressed={centerView === "charts"} onClick={openCharts}>Charts</button>
+          </div>
           {!embedded && (
             <nav className="dashboard-nav" aria-label="Site">
               <Link href="/how-it-works">How it works</Link>
@@ -194,8 +231,9 @@ export function DashboardShell({ embedded = false }: { embedded?: boolean } = {}
 
       <section className="workspace" data-mobile-view={mobileView} data-data-subview={dataSubview}>
         <nav className="data-subview-tabs" aria-label="Data view section">
-          <button type="button" className={dataSubview === "readings" ? "active" : ""} aria-pressed={dataSubview === "readings"} onClick={() => setDataSubview("readings")}>Readings</button>
-          <button type="button" className={dataSubview === "series" ? "active" : ""} aria-pressed={dataSubview === "series"} onClick={() => setDataSubview("series")}>Time series</button>
+          <button type="button" className={dataSubview === "readings" ? "active" : ""} aria-pressed={dataSubview === "readings"} onClick={() => showDataSubview("readings")}>Readings</button>
+          <button type="button" className={dataSubview === "series" ? "active" : ""} aria-pressed={dataSubview === "series"} onClick={() => showDataSubview("series")}>Time series</button>
+          <button type="button" className={dataSubview === "charts" ? "active" : ""} aria-pressed={dataSubview === "charts"} onClick={() => showDataSubview("charts")}>Charts</button>
         </nav>
 
         <SiteBrowser
@@ -216,7 +254,7 @@ export function DashboardShell({ embedded = false }: { embedded?: boolean } = {}
           onHover={handleHover}
         />
 
-        <section className="center-column">
+        <section className="center-column" data-center-view={centerView}>
           <MapSurface
             // The map shows the same sites as the filtered list, so a filter never hides a mapped site.
             sites={filteredSites}
@@ -238,10 +276,14 @@ export function DashboardShell({ embedded = false }: { embedded?: boolean } = {}
             activeParameter={activeParameter}
             activeRange={activeRange}
             points={visibleSeries}
+            allPoints={series}
             onParameter={setActiveParameter}
             onRange={setActiveRange}
             onExport={handleExport}
           />
+          {networkRequested && (
+            <NetworkCharts status={networkView} records={networkRecords} sites={sites} onRetry={() => setRetry((value) => value + 1)} />
+          )}
         </section>
 
         {noPublicSites ? (

@@ -11,7 +11,7 @@ All pages except `/dashboard` share the site frame in `components/site/SitePage.
 | Route | Source | What it shows |
 | --- | --- | --- |
 | `/` | `app/page.tsx` | Hero photograph, the public record line, the four-step story from stream to map, a capture of the dashboard, the field photo gallery and a note for the field team |
-| `/dashboard` | `app/dashboard/page.tsx` | The site header over `components/DashboardShell.tsx`: ArcGIS map, site browser, site detail, time series and CSV export of public fields |
+| `/dashboard` | `app/dashboard/page.tsx` | The site header over `components/DashboardShell.tsx`: ArcGIS map, site browser, site detail, time series with whole-record range, median and sample count, network charts and CSV export of public fields |
 | `/how-it-works` | `app/how-it-works/page.tsx` | At the stream, submitted then frozen, checked automatically, reviewed by a person, published as a separate step, open to everyone, and what stays private |
 | `/about` | `app/about/page.tsx` | Who it is for, what it is not, where the map data comes from, where things stand |
 | `/get-the-app` | `app/get-the-app/page.tsx` | iPhone and Android availability from `lib/site/distribution.ts`, what the app does, and a pointer to the dashboard |
@@ -36,6 +36,8 @@ Shared pieces live in [`public-dashboard/components/site/`](../../public-dashboa
 | `FieldStory.tsx` | The four steps from stream to map. On wide screens the visual stays pinned and changes as each step scrolls past (IntersectionObserver); on narrow screens each step carries its own visual |
 | `FieldGallery.tsx` | Editorial grid of seven photos with a full-screen `dialog` viewer for the whole set. Arrow keys step through photos, the counter is announced politely and focus returns to the opener on close |
 | `Photo.tsx` | One field photograph as a `picture` with AVIF and WebP sources, a blurred inline placeholder, intrinsic size and native lazy loading |
+
+The dashboard's network charts (median by site, discharge against water chemistry, water temperature against dissolved oxygen) open from the Map and Charts switch on wide screens and from Data, then Charts, on phones. They load every approved public observation through `listObservations()` the first time they are opened, use only published values and show "Not collected in published data yet" for sediment, which has no public field (`config/production_measurement_catalog.json` lists total suspended solids and turbidity as `FEATURE_GATED`). ORP is no longer collected and is not charted. Statistics are in `components/dashboard/chart-data.ts`; the chart options are in `chart-options.ts`.
 
 The dashboard's own components are in `components/dashboard/` (map surface, map loading veil, site browser and rows, site detail, parameter rows, trend chart, CSV export). The identity reveal is `components/brand/IdentityReveal.tsx`, generated from the motion kit in [`brand/`](../../brand/README.md).
 
