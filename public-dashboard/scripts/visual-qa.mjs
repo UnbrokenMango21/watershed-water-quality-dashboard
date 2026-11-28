@@ -237,7 +237,7 @@ for (const viewport of viewports) {
       await parameterSelect.selectOption("ph");
       if ((await page.locator(".parameter-tabs:visible").count()) !== 0) failures.push(`${viewport.name}: compact layout still shows desktop parameter tabs`);
     } else if (await page.locator(".parameter-tabs").isVisible()) {
-      await page.getByRole("button", { name: /pH/ }).click();
+      await page.getByRole("button", { name: "pH", exact: true }).click();
     } else {
       // Short desktop screens use the full parameter select instead of the tab shortcuts.
       await page.locator('.parameter-select-wrap select[aria-label="Water quality parameter"]').selectOption("ph");
@@ -259,7 +259,7 @@ for (const viewport of viewports) {
     await waitForMapStable(page, viewport.name);
     await assertWatershedLayerTool(page, viewport.name, "demo");
   } else {
-    const sourceState = page.locator(".site-browser").getByText(mode === "empty" ? "Awaiting approved records" : "Monitoring data unavailable", { exact: true });
+    const sourceState = page.locator(".site-browser .empty-panel").getByText(mode === "empty" ? "No published sites yet" : "Records couldn't be loaded", { exact: true });
     await sourceState.waitFor({ state: compact ? "hidden" : "visible", timeout: 30000 }).catch(() => undefined);
     if (mode === "empty") {
       await page.locator('.dashboard-shell[data-source-connected="true"]').waitFor({ timeout: 30000 });
@@ -282,7 +282,7 @@ for (const viewport of viewports) {
     if (compact) {
       await page.getByRole("button", { name: "Data", exact: true }).click();
       await page.getByRole("button", { name: "Readings", exact: true }).click();
-      await page.getByRole("heading", { name: mode === "empty" ? "Good data takes time." : "No site selected" }).waitFor({ state: "visible" });
+      await page.getByRole("heading", { name: mode === "empty" ? "No readings published yet" : "No site selected" }).waitFor({ state: "visible" });
       await assertCompactSurfaceFillsWorkspace(page, viewport.name, ".site-detail", "disconnected-readings");
       await page.getByRole("button", { name: "Time series", exact: true }).click();
     }

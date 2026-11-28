@@ -21,7 +21,7 @@
   "functions": {
     "source": ".",
     "codebase": "validation",
-    "runtime": "nodejs22",
+    "runtime": "nodejs24",
     "ignore": [
       ".git",
       ".firebase",

@@ -10,11 +10,11 @@ if [[ -z "${JAVA_HOME:-}" && -x '/Applications/Android Studio.app/Contents/jbr/C
 fi
 export PATH="${JAVA_HOME:+$JAVA_HOME/bin:}$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 # Use the existing project-compatible mise runtime when a GUI inherited another Node.
-if [[ -x "$HOME/.local/share/mise/installs/node/22/bin/node" ]]; then
-  export PATH="$HOME/.local/share/mise/installs/node/22/bin:$PATH"
-fi
-if [[ "$(node -p 'process.versions.node.split(".")[0]')" != 22 ]]; then
-  printf 'Node 22 is required. Select a project-scoped Node 22 runtime before continuing.\n' >&2
+for node_bin in "$HOME/.local/node24/bin" "$HOME/.local/share/mise/installs/node/24/bin"; do
+  if [[ -x "$node_bin/node" ]]; then export PATH="$node_bin:$PATH"; break; fi
+done
+if [[ "$(node -p 'process.versions.node.split(".")[0]')" != 24 ]]; then
+  printf 'Node 24 is required. Select a project-scoped Node 24 runtime before continuing.\n' >&2
   exit 1
 fi
 # Python 3.14 hangs in this project's provisioning unittest on this Mac.
