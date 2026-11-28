@@ -1,6 +1,7 @@
 /* GENERATED from brand/motion/source/motion-spec.json by scripts/brand-motion/build.mjs. Do not edit by hand.
    Watershed Watch identity reveal. Add data-play="true" to a .wwr element to play it once; without it
-   the lockup is drawn settled, which is also the reduced-motion presentation. */
+   the lockup is drawn settled, which is also the reduced-motion presentation. Add data-loop="true" while
+   real work is pending to run the loading loop after the reveal. */
 .wwr{--wwr-stream:#0D5C4B;--wwr-point:#A76100;--wwr-word:#0D5C4B;display:block;line-height:0}
 .wwr--dark,[data-theme="dark"] .wwr{--wwr-stream:#F4EFE6;--wwr-point:#E6A941;--wwr-word:#F4EFE6}
 @media (prefers-color-scheme:dark){[data-theme="system"] .wwr{--wwr-stream:#F4EFE6;--wwr-point:#E6A941;--wwr-word:#F4EFE6}}
@@ -15,4 +16,15 @@
 @keyframes wwr-draw{0%{stroke-dasharray:1 3;stroke-dashoffset:1.02;opacity:0}16%{opacity:1}100%{stroke-dasharray:1 3;stroke-dashoffset:0;opacity:1}}
 @keyframes wwr-resolve{0%{opacity:0;transform:scale(0.72)}100%{opacity:1;transform:scale(1)}}
 @keyframes wwr-sweep{0%{transform:translateX(calc(var(--wwr-travel) * -1))}100%{transform:translateX(0)}}
-@media (prefers-reduced-motion:reduce){.wwr[data-play="true"] *{animation:none!important}}
+.wwr{--wwr-pulse:#6CC2D1}.wwr .wwr-pulses{stroke:var(--wwr-pulse)}.wwr .wwr-halo{fill:var(--wwr-point)}
+.wwr:not([data-loop="true"]) .wwr-pulses{display:none}
+.wwr[data-loop="true"][data-play="true"]{--wwr-loop-start:1280ms}
+.wwr[data-loop="true"] .wwr-pulse-tributary-left{animation:wwr-pulse-tributary-left 2000ms linear var(--wwr-loop-start,0ms) infinite}@keyframes wwr-pulse-tributary-left{0%{stroke-dashoffset:0.26;animation-timing-function:cubic-bezier(0.45,0,0.55,1)}55%,100%{stroke-dashoffset:-1.02}}
+.wwr[data-loop="true"] .wwr-pulse-tributary-right{animation:wwr-pulse-tributary-right 2000ms linear var(--wwr-loop-start,0ms) infinite}@keyframes wwr-pulse-tributary-right{0%{stroke-dashoffset:0.26;animation-timing-function:cubic-bezier(0.45,0,0.55,1)}55%,100%{stroke-dashoffset:-1.02}}
+.wwr[data-loop="true"] .wwr-pulse-tributary-middle{animation:wwr-pulse-tributary-middle 2000ms linear var(--wwr-loop-start,0ms) infinite}@keyframes wwr-pulse-tributary-middle{0%,7.5%{stroke-dashoffset:0.26;animation-timing-function:cubic-bezier(0.45,0,0.55,1)}55%,100%{stroke-dashoffset:-1.02}}
+.wwr[data-loop="true"] .wwr-blink,.wwr[data-loop="true"] .wwr-halo{transform-box:fill-box;transform-origin:50% 50%}
+.wwr[data-loop="true"] .wwr-blink{animation:wwr-blink 2000ms linear var(--wwr-loop-start,0ms) infinite}
+.wwr[data-loop="true"] .wwr-halo{animation:wwr-halo 2000ms linear var(--wwr-loop-start,0ms) infinite}
+@keyframes wwr-blink{0%,50%{transform:scale(1);animation-timing-function:cubic-bezier(0.2,0,0,1)}62.6%{transform:scale(1.16);animation-timing-function:cubic-bezier(0.2,0,0,1)}86%,100%{transform:scale(1)}}
+@keyframes wwr-halo{0%,50%{opacity:0;transform:scale(1);animation-timing-function:cubic-bezier(0.2,0,0,1)}62.6%{opacity:0.32;transform:scale(1.41);animation-timing-function:cubic-bezier(0.2,0,0,1)}86%,100%{opacity:0;transform:scale(1.9)}}
+@media (prefers-reduced-motion:reduce){.wwr[data-play="true"] *,.wwr[data-loop="true"] *{animation:none!important}}

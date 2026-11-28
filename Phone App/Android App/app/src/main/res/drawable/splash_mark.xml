@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Watershed Watch mark for the Android 12+ system splash. 288dp canvas; original geometry scaled 1.15
+     (about 107 x 127dp), centred inside the 192dp icon circle. Colours follow light and dark mode. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp" android:height="288dp"
+    android:viewportWidth="288" android:viewportHeight="288">
+  <group android:scaleX="1.15" android:scaleY="1.15" android:translateX="70.4" android:translateY="64.94">
+    <group android:translateY="-5">
+      <path android:pathData="M22 18C28 36 40 50 53.8 60.4" android:strokeColor="@color/splash_stream" android:strokeWidth="9" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+      <path android:pathData="M64 30L64 57" android:strokeColor="@color/splash_stream" android:strokeWidth="9" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+      <path android:pathData="M106 18C100 36 88 50 74.2 60.4" android:strokeColor="@color/splash_stream" android:strokeWidth="9" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+      <path android:pathData="M64 91C64 104 55 107 55 118" android:strokeColor="@color/splash_stream" android:strokeWidth="12" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+      <path android:pathData="M54.5,74a9.5,9.5 0,1 0,19 0a9.5,9.5 0,1 0,-19 0z" android:fillColor="@color/splash_point"/>
+    </group>
+  </group>
+</vector>

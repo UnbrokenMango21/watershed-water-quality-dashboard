@@ -67,15 +67,33 @@ struct RootView: View {
     }
 }
 
+/// Shown while the signed-in session is restored. It continues the system launch screen (the same
+/// LaunchBackground colour) and stays empty for the first 200 ms, so a fast restore never flashes a
+/// loader. After that the mark draws in and the loading loop runs until RootView swaps it out. With
+/// Reduce Motion the settled mark is shown instead.
 struct LaunchPlaceholder: View {
+    @State private var showMark = false
+
     var body: some View {
         VStack(spacing: FieldTheme.m) {
-            WatershedMark(size: 72)
-            ProgressView("Restoring your session")
-                .font(.subheadline)
+            if showMark {
+                WatershedWatchReveal(.mark, play: true, loop: true)
+                    .frame(width: 72)
+                    .transition(.opacity)
+                Text("Restoring your session")
+                    .font(.subheadline)
+                    .foregroundStyle(FieldTheme.inkMuted)
+                    .transition(.opacity)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(FieldTheme.limestone.ignoresSafeArea())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Restoring your session")
+        .task {
+            try? await Task.sleep(for: .milliseconds(200))
+            withAnimation(.easeOut(duration: 0.2)) { showMark = true }
+        }
     }
 }
 

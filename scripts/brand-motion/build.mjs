@@ -124,11 +124,20 @@ const spec = JSON.parse(fs.readFileSync(path.join(motionSource, "motion-spec.jso
 const track = (part) => spec.tracks.find((t) => t.part === part);
 const easing = (name) => `cubic-bezier(${spec.easings[name].join(",")})`;
 const paths = geometry.mark.paths;
+const loop = spec.loop;
+const pulseColor = tokens[loop.pulseColor];
+if (!pulseColor) throw new Error(`motion-spec loop.pulseColor ${loop.pulseColor} is not a palette token`);
+const pulseRest = round(loop.pulseLength + 0.02);
+const pct = (ms) => `${round((ms / loop.periodMs) * 100)}%`;
 const revealMark = (dx, dy) =>
   `<g transform="translate(${round(dx)} ${round(dy)})"><g transform="${geometry.mark.markGroupTransform}">` +
   `<g class="wwr-streams" fill="none" stroke="${themes.light.stream}" stroke-linecap="round" stroke-linejoin="round">` +
   Object.entries(paths).map(([part, p]) => `<path class="wwr-${part}" stroke-width="${p.strokeWidth}" pathLength="1" d="${p.d}"/>`).join("") +
-  `</g><circle class="wwr-point" cx="64" cy="74" r="9.5" fill="${themes.light.point}"/></g></g>`;
+  // Loading-loop pulses: hidden by their dash offset unless the loop runs (data-loop="true").
+  `</g><g class="wwr-pulses" fill="none" stroke="${pulseColor}" stroke-linecap="round" stroke-dasharray="${loop.pulseLength} 2" stroke-dashoffset="${pulseRest}">` +
+  loop.pulses.map((k) => `<path class="wwr-pulse wwr-pulse-${k.part}" stroke-width="${paths[k.part].strokeWidth - loop.pulseInset}" pathLength="1" d="${paths[k.part].d}"/>`).join("") +
+  `</g><g class="wwr-blink"><circle class="wwr-halo" cx="64" cy="74" r="9.5" fill="${themes.light.point}" opacity="0"/>` +
+  `<circle class="wwr-point" cx="64" cy="74" r="9.5" fill="${themes.light.point}"/></g></g></g>`;
 
 const sweeps = {};
 function revealSvg(layout) {
@@ -163,7 +172,8 @@ const fade = `${Math.round(spec.strokeFadeInFraction * 100)}%`;
 const css = [
   "/* GENERATED from brand/motion/source/motion-spec.json by scripts/brand-motion/build.mjs. Do not edit by hand.",
   "   Watershed Watch identity reveal. Add data-play=\"true\" to a .wwr element to play it once; without it",
-  "   the lockup is drawn settled, which is also the reduced-motion presentation. */",
+  "   the lockup is drawn settled, which is also the reduced-motion presentation. Add data-loop=\"true\" while",
+  "   real work is pending to run the loading loop after the reveal. */",
   `.wwr{--wwr-stream:${themes.light.stream};--wwr-point:${themes.light.point};--wwr-word:${themes.light.word};display:block;line-height:0}`,
   `.wwr--dark,[data-theme="dark"] .wwr{--wwr-stream:${themes.dark.stream};--wwr-point:${themes.dark.point};--wwr-word:${themes.dark.word}}`,
   // Surfaces that follow the viewer's preference (the QC Console uses <html data-theme="system">).
@@ -178,7 +188,18 @@ const css = [
   `@keyframes wwr-draw{0%{stroke-dasharray:1 3;stroke-dashoffset:1.02;opacity:0}${fade}{opacity:1}100%{stroke-dasharray:1 3;stroke-dashoffset:0;opacity:1}}`,
   `@keyframes wwr-resolve{0%{opacity:${track("monitoring-point").fromOpacity};transform:scale(${track("monitoring-point").fromScale})}100%{opacity:1;transform:scale(1)}}`,
   "@keyframes wwr-sweep{0%{transform:translateX(calc(var(--wwr-travel) * -1))}100%{transform:translateX(0)}}",
-  '@media (prefers-reduced-motion:reduce){.wwr[data-play="true"] *{animation:none!important}}',
+  // Loading loop (data-loop="true"): light runs down the tributaries, the point blinks as it arrives.
+  `.wwr{--wwr-pulse:${pulseColor}}.wwr .wwr-pulses{stroke:var(--wwr-pulse)}.wwr .wwr-halo{fill:var(--wwr-point)}`,
+  '.wwr:not([data-loop="true"]) .wwr-pulses{display:none}',
+  `.wwr[data-loop="true"][data-play="true"]{--wwr-loop-start:${loop.startAfterRevealMs}ms}`,
+  ...loop.pulses.map((k) => `.wwr[data-loop="true"] .wwr-pulse-${k.part}{animation:wwr-pulse-${k.part} ${loop.periodMs}ms linear var(--wwr-loop-start,0ms) infinite}` +
+    `@keyframes wwr-pulse-${k.part}{${k.delay ? `0%,${pct(k.delay)}` : "0%"}{stroke-dashoffset:${pulseRest};animation-timing-function:${easing(k.easing)}}${pct(k.delay + k.duration)},100%{stroke-dashoffset:-1.02}}`),
+  `.wwr[data-loop="true"] .wwr-blink,.wwr[data-loop="true"] .wwr-halo{transform-box:fill-box;transform-origin:50% 50%}`,
+  `.wwr[data-loop="true"] .wwr-blink{animation:wwr-blink ${loop.periodMs}ms linear var(--wwr-loop-start,0ms) infinite}`,
+  `.wwr[data-loop="true"] .wwr-halo{animation:wwr-halo ${loop.periodMs}ms linear var(--wwr-loop-start,0ms) infinite}`,
+  `@keyframes wwr-blink{0%,${pct(loop.blink.delay)}{transform:scale(1);animation-timing-function:${easing("settle")}}${pct(loop.blink.delay + loop.blink.duration * loop.blink.peakAt)}{transform:scale(${loop.blink.peakScale});animation-timing-function:${easing("settle")}}${pct(loop.blink.delay + loop.blink.duration)},100%{transform:scale(1)}}`,
+  `@keyframes wwr-halo{0%,${pct(loop.blink.delay)}{opacity:0;transform:scale(1);animation-timing-function:${easing("settle")}}${pct(loop.blink.delay + loop.blink.duration * loop.blink.peakAt)}{opacity:${loop.blink.haloOpacity};transform:scale(${round(1 + (loop.blink.haloScale - 1) * 0.45)});animation-timing-function:${easing("settle")}}${pct(loop.blink.delay + loop.blink.duration)},100%{opacity:0;transform:scale(${loop.blink.haloScale})}}`,
+  '@media (prefers-reduced-motion:reduce){.wwr[data-play="true"] *,.wwr[data-loop="true"] *{animation:none!important}}',
   "",
 ].join("\n");
 
@@ -191,7 +212,7 @@ const tsModule = "// GENERATED from brand/motion/source/motion-spec.json by scri
   "/** Reveal markup per layout. Replace __ID__ with a document-unique id before inserting. */\n" +
   `export const REVEAL_SVG = ${JSON.stringify(Object.fromEntries(Object.entries(reveal).map(([k, v]) => [k, v.svg])), null, 2)} as const;\n` +
   `export const REVEAL_SIZE = ${JSON.stringify(Object.fromEntries(Object.entries(reveal).map(([k, v]) => [k, { width: v.width, height: v.height }])))} as const;\n` +
-  `export const REVEAL_TIMING = ${JSON.stringify({ ...spec.web, settledAt: spec.settledAt })} as const;\n` +
+  `export const REVEAL_TIMING = ${JSON.stringify({ ...spec.web, settledAt: spec.settledAt, loopPeriodMs: loop.periodMs })} as const;\n` +
   "export type RevealLayout = keyof typeof REVEAL_SVG;\n";
 // Each web app is its own App Hosting root, so each receives its own copy (like brand-tokens.css).
 fs.mkdirSync(path.join(root, "public-dashboard/lib/brand"), { recursive: true });
@@ -250,6 +271,18 @@ ${Object.entries(t).map(([part, k]) => `    static let ${part.replace(/-([a-z])/
     static let settledMark = ${spec.settledAt.mark / 1000}
     static let settledLockup = ${spec.settledAt.lockup / 1000}
 
+    /// Loading loop (seconds within one period): pulses run down the tributaries, the point blinks.
+    static let loopPeriod: Double = ${loop.periodMs / 1000}
+    static let loopStartAfterReveal: Double = ${loop.startAfterRevealMs / 1000}
+    static let pulseLength: Double = ${loop.pulseLength}
+    static let pulseInset: CGFloat = ${loop.pulseInset}
+    static let pulses: [(part: String, delay: Double, duration: Double)] = [
+${loop.pulses.map((k) => `        ("${k.part}", ${k.delay / 1000}, ${k.duration / 1000}),`).join("\n")}
+    ]
+    static let flowEasing: (Double, Double, Double, Double) = (${spec.easings.flow.join(", ")})
+    static let blink = (delay: Double(${loop.blink.delay / 1000}), duration: Double(${loop.blink.duration / 1000}), peakAt: Double(${loop.blink.peakAt}), peakScale: CGFloat(${loop.blink.peakScale}), haloScale: CGFloat(${loop.blink.haloScale}), haloOpacity: Double(${loop.blink.haloOpacity}))
+    static let pulseColor = 0x${hex(pulseColor)}
+
     /// Light: Hemlock, Goldenrod, Limestone. Dark: icon stroke, Goldenrod 300, Night.
     static let light = (stream: 0x${hex(themes.light.stream)}, point: 0x${hex(themes.light.point)}, word: 0x${hex(themes.light.word)}, canvas: 0x${hex(themes.light.canvas)})
     static let dark = (stream: 0x${hex(themes.dark.stream)}, point: 0x${hex(themes.dark.point)}, word: 0x${hex(themes.dark.word)}, canvas: 0x${hex(themes.dark.canvas)})
@@ -296,6 +329,24 @@ ${Object.entries(t).map(([part, k]) => `    val ${part.replace(/-([a-z])/g, (_, 
     const val SETTLED_MARK_MS = ${spec.settledAt.mark}
     const val SETTLED_LOCKUP_MS = ${spec.settledAt.lockup}
 
+    /** Loading loop (ms within one period): pulses run down the tributaries, the point blinks. */
+    const val LOOP_PERIOD_MS = ${loop.periodMs}
+    const val LOOP_START_AFTER_REVEAL_MS = ${loop.startAfterRevealMs}
+    const val PULSE_LENGTH = ${loop.pulseLength}f
+    const val PULSE_INSET = ${loop.pulseInset}f
+    class Pulse(val part: String, val delayMs: Int, val durationMs: Int)
+    val pulses = listOf(
+${loop.pulses.map((k) => `        Pulse("${k.part}", ${k.delay}, ${k.duration}),`).join("\n")}
+    )
+    val FLOW_EASING = floatArrayOf(${spec.easings.flow.map((v) => v + "f").join(", ")})
+    const val BLINK_DELAY_MS = ${loop.blink.delay}
+    const val BLINK_DURATION_MS = ${loop.blink.duration}
+    const val BLINK_PEAK_AT = ${loop.blink.peakAt}f
+    const val BLINK_PEAK_SCALE = ${loop.blink.peakScale}f
+    const val HALO_SCALE = ${loop.blink.haloScale}f
+    const val HALO_OPACITY = ${loop.blink.haloOpacity}f
+    const val PULSE_COLOR = 0xFF${hex(pulseColor)}
+
     /** Light: Hemlock, Goldenrod, Limestone. Dark: icon stroke, Goldenrod 300, Night. */
     const val LIGHT_STREAM = 0xFF${hex(themes.light.stream)}
     const val LIGHT_POINT = 0xFF${hex(themes.light.point)}
@@ -307,6 +358,16 @@ ${Object.entries(t).map(([part, k]) => `    val ${part.replace(/-([a-z])/g, (_, 
     const val DARK_CANVAS = 0xFF${hex(themes.dark.canvas)}
 }
 `);
+
+// The apps compile their own copies of the native sources (like the web copies above).
+const appCopies = [
+  [path.join(nativeDir, "ios"), path.join(root, "Phone App/iPhone App/PAWatershedWatch/PAWatershedWatch"), ["WatershedWatchReveal.swift", "WatershedWatchRevealGeometry.swift"]],
+  [path.join(nativeDir, "android"), path.join(root, "Phone App/Android App/app/src/main/java/org/watershed/pawatershedwatch/brand"), ["WatershedWatchReveal.kt", "WatershedWatchRevealGeometry.kt"]],
+];
+for (const [from, to, names] of appCopies) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const name of names) write(to, name, fs.readFileSync(path.join(from, name), "utf8"));
+}
 
 if (written.some((f) => /PA Watershed/.test(fs.readFileSync(path.join(root, f), "utf8")))) throw new Error("Legacy name found in an output");
 console.log(`Wrote ${written.length} files. Horizontal ${round(hW)}x${round(hH)}, stacked ${round(sW)}x${round(sH)}.`);

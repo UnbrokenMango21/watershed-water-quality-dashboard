@@ -1,11 +1,13 @@
-// Watershed Watch identity reveal for SwiftUI (iOS 17+). Drop-in source; not yet wired into the app.
+// Watershed Watch identity reveal and loading loop for SwiftUI (iOS 17+).
 //
 // It replays the web reveal exactly: the same original strokes, tracks and cubic-bezier curves, all
 // read from WatershedWatchRevealGeometry.swift (generated from brand/motion/source/motion-spec.json).
 //
 // Use it only after the first app frame (the system launch screen is static) and only while real work
 // is still pending. Remove it the moment that work finishes; never wait for the animation. With
-// Reduce Motion, or `play: false`, it draws the settled mark, which equals the static logo.
+// `loop: true` the loading loop follows the reveal: light runs down the tributaries and the monitoring
+// point blinks as it arrives. With Reduce Motion, or `play: false, loop: false`, it draws the settled
+// mark, which equals the static logo.
 import SwiftUI
 
 public struct WatershedWatchReveal: View {
@@ -14,23 +16,30 @@ public struct WatershedWatchReveal: View {
     private typealias G = WatershedWatchRevealGeometry
     private let layout: Layout
     private let play: Bool
+    private let loop: Bool
     private let frozenTime: Double?
+    private let frozenLoopTime: Double?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var startDate: Date?
     @State private var settled = false
 
-    public init(_ layout: Layout = .mark, play: Bool = true) {
+    public init(_ layout: Layout = .mark, play: Bool = true, loop: Bool = false) {
         self.layout = layout
         self.play = play
+        self.loop = loop
         self.frozenTime = nil
+        self.frozenLoopTime = nil
     }
 
-    /// A single frame at `seconds` into the reveal, for previews and snapshot tests.
-    public init(_ layout: Layout, frozenAt seconds: Double) {
+    /// A single frame at `seconds` into the reveal (and, optionally, `loopSeconds` into the loading
+    /// loop), for previews and snapshot tests.
+    public init(_ layout: Layout, frozenAt seconds: Double, loopAt loopSeconds: Double? = nil) {
         self.layout = layout
         self.play = false
+        self.loop = false
         self.frozenTime = seconds
+        self.frozenLoopTime = loopSeconds
     }
 
     private var geometry: G.Layout {
@@ -42,16 +51,17 @@ public struct WatershedWatchReveal: View {
     }
 
     public var body: some View {
-        TimelineView(.animation(paused: settled)) { timeline in
+        TimelineView(.animation(paused: startDate == nil || (settled && !loop))) { timeline in
             Canvas { context, size in
-                draw(in: context, size: size, t: elapsed(at: timeline.date))
+                draw(in: context, size: size, t: elapsed(at: timeline.date), loopT: loopElapsed(at: timeline.date))
             }
         }
         .aspectRatio(geometry.width / geometry.height, contentMode: .fit)
         .accessibilityHidden(true)
         .onAppear {
-            guard play, !reduceMotion, startDate == nil else { settled = true; return }
+            guard frozenTime == nil, !reduceMotion, play || loop, startDate == nil else { settled = true; return }
             startDate = Date()
+            guard play else { settled = true; return }
             let duration = layout == .mark ? G.settledMark : G.settledLockup
             DispatchQueue.main.asyncAfter(deadline: .now() + duration + 0.05) { settled = true }
         }
@@ -59,11 +69,19 @@ public struct WatershedWatchReveal: View {
 
     private func elapsed(at date: Date) -> Double {
         if let frozenTime { return frozenTime }
-        guard let startDate, !settled else { return .infinity }
+        guard let startDate, play, !settled else { return .infinity }
         return date.timeIntervalSince(startDate)
     }
 
-    private func draw(in context: GraphicsContext, size: CGSize, t: Double) {
+    /// Seconds into the loading loop, or nil while the loop is not running.
+    private func loopElapsed(at date: Date) -> Double? {
+        if frozenTime != nil { return frozenLoopTime }
+        guard loop, let startDate else { return nil }
+        let t = date.timeIntervalSince(startDate) - (play ? G.loopStartAfterReveal : 0)
+        return t >= 0 ? t : nil
+    }
+
+    private func draw(in context: GraphicsContext, size: CGSize, t: Double, loopT: Double?) {
         let palette = colorScheme == .dark ? G.dark : G.light
         var context = context
         context.scaleBy(x: size.width / geometry.width, y: size.height / geometry.height)
@@ -84,9 +102,43 @@ public struct WatershedWatchReveal: View {
             )
         }
 
+        // Loading loop: pulses inside the tributaries, then one blink of the monitoring point.
+        var blinkScale: CGFloat = 1
+        if let loopT {
+            let phase = loopT.truncatingRemainder(dividingBy: G.loopPeriod)
+            for pulse in G.pulses {
+                let progress = (phase - pulse.delay) / pulse.duration
+                guard progress > 0, progress < 1,
+                      let index = G.strokes.firstIndex(where: { $0.part == pulse.part }) else { continue }
+                let start = -(G.pulseLength + 0.02) + Self.flow.solve(progress) * (1.04 + G.pulseLength)
+                let from = max(0, start), to = min(1, start + G.pulseLength)
+                guard to > from else { continue }
+                mark.stroke(
+                    Self.strokePaths[index].trimmedPath(from: from, to: to),
+                    with: .color(Color(hex: G.pulseColor)),
+                    style: StrokeStyle(lineWidth: G.strokes[index].width - G.pulseInset, lineCap: .round)
+                )
+            }
+            let u = (phase - G.blink.delay) / G.blink.duration
+            if u > 0, u < 1 {
+                let rising = u < G.blink.peakAt
+                let k = rising ? Self.settle.solve(u / G.blink.peakAt) : Self.settle.solve((u - G.blink.peakAt) / (1 - G.blink.peakAt))
+                let haloPeak = 1 + (G.blink.haloScale - 1) * 0.45
+                blinkScale = rising ? 1 + (G.blink.peakScale - 1) * k : G.blink.peakScale + (1 - G.blink.peakScale) * k
+                let haloScale = rising ? 1 + (haloPeak - 1) * k : haloPeak + (G.blink.haloScale - haloPeak) * k
+                let haloRadius = G.point.r * haloScale
+                var halo = mark
+                halo.opacity = G.blink.haloOpacity * (rising ? k : 1 - k)
+                halo.fill(
+                    Path(ellipseIn: CGRect(x: G.point.cx - haloRadius, y: G.point.cy - haloRadius, width: haloRadius * 2, height: haloRadius * 2)),
+                    with: .color(Color(hex: palette.point))
+                )
+            }
+        }
+
         let point = Self.settle.solve(Self.fraction(t, G.monitoringPoint))
         if point > 0 {
-            let radius = G.point.r * (G.pointFromScale + (1 - G.pointFromScale) * point)
+            let radius = G.point.r * (G.pointFromScale + (1 - G.pointFromScale) * point) * blinkScale
             var layer = mark
             layer.opacity = point
             layer.fill(
@@ -121,6 +173,7 @@ public struct WatershedWatchReveal: View {
 
     private static let stroke = UnitBezier(G.strokeEasing)
     private static let settle = UnitBezier(G.settleEasing)
+    private static let flow = UnitBezier(G.flowEasing)
     private static let strokePaths = G.strokes.map { SVGPathData.path($0.d) }
     private static let wordmarkPaths: [Layout: Path] = [
         .horizontal: SVGPathData.path(G.horizontal.wordmark),
@@ -224,7 +277,7 @@ private extension Color {
 
 #Preview("Mark, light and dark") {
     HStack(spacing: 40) {
-        WatershedWatchReveal(.mark).frame(width: 64)
+        WatershedWatchReveal(.mark, loop: true).frame(width: 64)
         WatershedWatchReveal(.stacked).frame(width: 220).environment(\.colorScheme, .dark).padding().background(Color(hex: WatershedWatchRevealGeometry.dark.canvas))
     }
     .padding()

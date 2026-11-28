@@ -1,10 +1,11 @@
 {
   "$comment": "Single source for the Watershed Watch identity reveal. scripts/brand-motion/build.mjs turns it into reveal.css (web, QC Console, video renders); the SwiftUI and Compose sources mirror these numbers. Times are milliseconds from the start of the reveal.",
   "name": "Watershed Watch identity reveal",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "easings": {
     "stroke": [0.25, 0.46, 0.45, 0.94],
-    "settle": [0.2, 0, 0, 1]
+    "settle": [0.2, 0, 0, 1],
+    "flow": [0.45, 0, 0.55, 1]
   },
   "strokeFadeInFraction": 0.16,
   "tracks": [
@@ -16,6 +17,20 @@
     { "part": "wordmark", "kind": "sweep", "delay": 1160, "duration": 600, "easing": "settle", "featherFraction": 0.2 }
   ],
   "settledAt": { "mark": 1280, "lockup": 1760 },
+  "loop": {
+    "$comment": "Loading loop, played after the reveal (or at once when the reveal is skipped) for as long as real work is pending. Light runs down the three tributaries together and the monitoring point blinks once as it arrives. Times are milliseconds within one period. pulseLength is a fraction of each stroke; the pulse is drawn pulseInset narrower than the stream, inside it.",
+    "periodMs": 2000,
+    "startAfterRevealMs": 1280,
+    "pulseLength": 0.24,
+    "pulseInset": 3.5,
+    "pulses": [
+      { "part": "tributary-left", "delay": 0, "duration": 1100, "easing": "flow" },
+      { "part": "tributary-right", "delay": 0, "duration": 1100, "easing": "flow" },
+      { "part": "tributary-middle", "delay": 150, "duration": 950, "easing": "flow" }
+    ],
+    "blink": { "delay": 1000, "duration": 720, "peakAt": 0.35, "peakScale": 1.16, "haloScale": 1.9, "haloOpacity": 0.32 },
+    "pulseColor": "deepWater300"
+  },
   "web": {
     "showAfterMs": 200,
     "slowAfterMs": 6000,
