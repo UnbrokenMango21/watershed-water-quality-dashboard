@@ -50,8 +50,8 @@ ksp {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2026.06.01")
-    val firebaseBom = platform("com.google.firebase:firebase-bom:34.16.0")
+    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
+    val firebaseBom = platform("com.google.firebase:firebase-bom:35.2.0")
 
     implementation(composeBom)
     androidTestImplementation(composeBom)
