@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { DashboardLink } from "@/components/site/DashboardLink";
+import { Photo } from "@/components/site/Photo";
 import { SitePage } from "@/components/site/SitePage";
 
 export const metadata: Metadata = {
@@ -18,8 +18,8 @@ export default function AboutPage() {
 
       <div className="ww-wrap">
       <figure className="ww-photo ww-photo-wide">
-        <Image src="/media/penns-creek.webp" alt="Penns Creek winding through forested ridges, seen from Penns View in Bald Eagle State Forest." width={1280} height={773} sizes="(min-width: 1296px) 1200px, calc(100vw - 40px)" priority />
-        <figcaption>Penns Creek from Penns View, Bald Eagle State Forest. Photo: <a href="https://commons.wikimedia.org/wiki/File:Flickr_-_Nicholas_T_-_Overseen.jpg">Nicholas A. Tonelli</a>, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>, cropped. It shows a Pennsylvania stream, not a monitoring result.</figcaption>
+        <Photo id="riparian-buffer" sizes="(min-width: 1296px) 1200px, calc(100vw - 40px)" priority className="ww-about-photo" />
+        <figcaption>A wooded buffer along a stream in early spring. Photographs on this site come from the research program’s field work.</figcaption>
       </figure>
       </div>
 

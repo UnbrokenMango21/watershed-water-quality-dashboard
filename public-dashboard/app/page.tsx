@@ -1,101 +1,105 @@
-import Image, { getImageProps } from "next/image";
 import Link from "next/link";
+import { getImageProps } from "next/image";
 import { DashboardLink } from "@/components/site/DashboardLink";
+import { FieldGallery } from "@/components/site/FieldGallery";
+import { FieldStory } from "@/components/site/FieldStory";
+import { Photo } from "@/components/site/Photo";
+import { PublicRecordLine } from "@/components/site/PublicRecordLine";
 import { SitePage } from "@/components/site/SitePage";
 
 function DashboardPicture() {
   const alt = "The public dashboard: a terrain map of Pennsylvania with streams and watershed outlines, a site list, and a note that no readings are published yet.";
   const { props: { srcSet: wide } } = getImageProps({ alt, src: "/media/dashboard-today.webp", width: 2400, height: 1500, sizes: "(min-width: 1296px) 1200px, calc(100vw - 40px)" });
-  const { props: { srcSet: narrow, ...rest } } = getImageProps({ alt, src: "/media/dashboard-today-phone.webp", width: 780, height: 1240, sizes: "calc(100vw - 40px)", priority: true });
+  const { props: { srcSet: narrow, ...rest } } = getImageProps({ alt, src: "/media/dashboard-today-phone.webp", width: 780, height: 1240, sizes: "calc(100vw - 40px)" });
   return (
     <picture>
       <source media="(min-width: 761px)" srcSet={wide} sizes="(min-width: 1296px) 1200px, calc(100vw - 40px)" width={2400} height={1500} />
       {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text -- art-directed next/image props, alt included */}
-      <img {...rest} srcSet={narrow} />
+      <img {...rest} srcSet={narrow} loading="lazy" />
     </picture>
   );
 }
 
 export default function HomePage() {
   return (
-    <SitePage>
-      <section className="ww-wrap ww-hero" aria-labelledby="hero-title">
-        <p className="ww-kicker">Water quality in Central Pennsylvania</p>
-        <h1 id="hero-title">Stream readings, reviewed before they reach the map.</h1>
-        <p className="ww-lead">
-          Field teams record water quality at monitoring sites with a phone app. Each submission is checked
-          automatically, then a reviewer approves it or sends it back. Only approved records are published.
-        </p>
-        <div className="ww-actions">
-          <DashboardLink className="ww-button ww-button-large">Open the dashboard</DashboardLink>
-          <Link href="/how-it-works" className="ww-text-link">How it works</Link>
+    <SitePage overlayHeader>
+      <section className="ww-hero" aria-labelledby="hero-title">
+        <Photo id="sampling-upstream" sizes="100vw" priority className="ww-hero-photo" />
+        <div className="ww-hero-shade" aria-hidden="true" />
+        <div className="ww-wrap ww-hero-copy">
+          <p className="ww-hero-kicker">Water quality in Central Pennsylvania</p>
+          <h1 id="hero-title">Stream readings, reviewed before they reach the map.</h1>
+          <p className="ww-hero-lead">
+            Field teams record water quality at monitoring sites with a phone app. Every submission is checked,
+            then a person approves it or sends it back. Only approved records are published.
+          </p>
+          <div className="ww-actions">
+            <DashboardLink className="ww-button ww-button-large ww-button-light">Explore the dashboard</DashboardLink>
+            <Link href="/get-the-app" className="ww-button ww-button-large ww-button-ghost">Get the app</Link>
+          </div>
+        </div>
+        <p className="ww-hero-credit">Collecting a water sample in late winter.</p>
+      </section>
+
+      <section className="ww-wrap ww-intro" aria-labelledby="intro-title">
+        <h2 id="intro-title" className="ww-statement">
+          A reading is only useful if people can trust where it came from. Watershed Watch keeps the full history of every
+          sample, from the stream bank to the public map.
+        </h2>
+      </section>
+
+      <section className="ww-wrap ww-section" aria-labelledby="story-title">
+        <header className="ww-section-head">
+          <h2 id="story-title">From the stream to the map</h2>
+          <p className="ww-section-lead">Every reading passes four steps before anyone outside the project can see it.</p>
+        </header>
+        <FieldStory />
+        <p className="ww-section-foot"><Link href="/how-it-works" className="ww-text-link">See each step in detail</Link></p>
+      </section>
+
+      <section className="ww-feature" aria-labelledby="feature-title">
+        <Photo id="wading-measurement" sizes="100vw" className="ww-feature-photo" />
+        <div className="ww-feature-shade" aria-hidden="true" />
+        <div className="ww-wrap ww-feature-copy">
+          <h2 id="feature-title">Measured by people who stand in the water.</h2>
+          <p>Readings come from field visits, not automated sensors. Each one records the method, the instrument and what the stream looked like that day.</p>
         </div>
       </section>
 
-      <section className="ww-wrap ww-product" aria-labelledby="product-title">
+      <section className="ww-wrap ww-section ww-product" aria-labelledby="product-title">
+        <header className="ww-section-head ww-section-head-split">
+          <div>
+            <h2 id="product-title">The public dashboard</h2>
+            <p className="ww-section-lead">Find monitoring sites on a map of Pennsylvania’s streams and watersheds, follow a site’s approved readings over time and download them as a spreadsheet.</p>
+          </div>
+          <DashboardLink className="ww-button ww-button-large">Explore the dashboard</DashboardLink>
+        </header>
         <DashboardLink className="ww-product-shot" aria-label="Open the public dashboard">
           <DashboardPicture />
         </DashboardLink>
-        <div className="ww-product-notes">
-          <div>
-            <h2 id="product-title">The public dashboard</h2>
-            <p>Find monitoring sites on a map of Pennsylvania’s streams and watersheds, open a site to see its approved readings over time, and download them as a spreadsheet.</p>
-          </div>
-          <div className="ww-status-note">
-            <h3>Why the map has no readings yet</h3>
-            <p>No reading has been published so far. The first records will appear after a reviewer approves an authorized sample. Test submissions are never published.</p>
-          </div>
+        <PublicRecordLine />
+      </section>
+
+      <section className="ww-band" aria-labelledby="gallery-title">
+        <div className="ww-wrap">
+          <header className="ww-section-head">
+            <h2 id="gallery-title">In the field</h2>
+            <p className="ww-section-lead">Photographs from the research program’s sampling visits and the streams around them.</p>
+          </header>
+          <FieldGallery />
         </div>
       </section>
 
-      <section className="ww-band" aria-labelledby="journey-title">
-        <div className="ww-wrap ww-journey">
-          <div className="ww-journey-copy">
-            <h2 id="journey-title">From the stream to the map</h2>
-            <p className="ww-section-lead">Every reading passes four steps before anyone outside the project can see it.</p>
-            <dl className="ww-steps">
-              <div>
-                <dt>Recorded at the site</dt>
-                <dd>A collector enters measurements, method and conditions in the phone app. It saves to the phone first, so a weak signal never loses a visit.</dd>
-              </div>
-              <div>
-                <dt>Checked on the server</dt>
-                <dd>Automatic checks look for missing details, unit problems and positions far from the site. They flag issues for the reviewer and never change what was entered.</dd>
-              </div>
-              <div>
-                <dt>Reviewed by a person</dt>
-                <dd>A reviewer approves the submission, sends it back with a reason, or rejects it. A correction arrives as a new version, and the original is kept.</dd>
-              </div>
-              <div>
-                <dt>Published for everyone</dt>
-                <dd>Approved records go to a public map service that carries only public fields. Names, notes and private site details stay in the project.</dd>
-              </div>
-            </dl>
-            <Link href="/how-it-works" className="ww-text-link">See each step in detail</Link>
-          </div>
-          <div className="ww-journey-figures">
-            <figure className="ww-figure ww-figure-phone">
-              <Image src="/media/interface/phone-correction-revision.webp" alt="Phone app correction screen: the submitted dissolved oxygen value of 91 mg/L is retained as revision 1 while the corrected value of 9 mg/L is resubmitted as revision 2." width={640} height={1391} sizes="(min-width: 960px) 260px, 45vw" />
-              <figcaption>Phone app. A correction becomes revision 2 and revision 1 is kept. Test values.</figcaption>
-            </figure>
-            <figure className="ww-figure ww-figure-console">
-              <Image src="/media/interface/qc-review-decision.webp" alt="QC Console review panel with three choices: approve, request correction, or reject, and a note that reviewers cannot edit scientific data." width={362} height={722} sizes="(min-width: 960px) 260px, 45vw" />
-              <figcaption>Review console. One decision per version. Test record.</figcaption>
-            </figure>
+      <section className="ww-wrap ww-section ww-cta" aria-labelledby="cta-title">
+        <div className="ww-cta-copy">
+          <h2 id="cta-title">For the field team</h2>
+          <p className="ww-section-lead">Collectors use the Watershed Watch app on iPhone. It is in testing with the field team and available by invitation. An Android version is in development.</p>
+          <div className="ww-actions">
+            <Link href="/get-the-app" className="ww-button ww-button-large">Get the app</Link>
+            <Link href="/about" className="ww-text-link">About the project</Link>
           </div>
         </div>
-      </section>
-
-      <section className="ww-wrap ww-place" aria-labelledby="place-title">
-        <figure className="ww-photo">
-          <Image src="/media/penns-creek.webp" alt="Penns Creek winding through forested ridges, seen from Penns View in Bald Eagle State Forest." width={1280} height={773} sizes="(min-width: 1296px) 720px, (min-width: 960px) 58vw, calc(100vw - 40px)" />
-          <figcaption>Penns Creek from Penns View, Bald Eagle State Forest. Photo: <a href="https://commons.wikimedia.org/wiki/File:Flickr_-_Nicholas_T_-_Overseen.jpg">Nicholas A. Tonelli</a>, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>, cropped.</figcaption>
-        </figure>
-        <div className="ww-place-copy">
-          <h2 id="place-title">Why it’s built this way</h2>
-          <p>A reading is only useful if people can trust where it came from. Watershed Watch keeps the full history of every submission, so the project can always trace a published value back to what was recorded at the stream.</p>
-          <Link href="/about" className="ww-text-link">About the project</Link>
-        </div>
+        <Photo id="meter-case" sizes="(min-width: 960px) 44vw, 100vw" className="ww-cta-photo" />
       </section>
     </SitePage>
   );

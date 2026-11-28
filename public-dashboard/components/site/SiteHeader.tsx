@@ -3,16 +3,43 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { IdentityReveal } from "@/components/brand/IdentityReveal";
 import { DashboardLink } from "./DashboardLink";
 
 const links = [
   { href: "/how-it-works", label: "How it works" },
   { href: "/about", label: "About" },
+  { href: "/get-the-app", label: "Get the app" },
 ] as const;
 
-export function SiteHeader() {
+const REVEAL_KEY = "ww-reveal-played";
+
+/** Site header. With `overlay`, it sits transparent over a full-bleed hero until the page scrolls. */
+export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [play, setPlay] = useState(false);
+
+  useEffect(() => {
+    // The real mark draws itself once per visit; reduced motion shows it settled (styles/reveal.css).
+    try {
+      if (!sessionStorage.getItem(REVEAL_KEY)) {
+        sessionStorage.setItem(REVEAL_KEY, "1");
+        setPlay(true);
+        const done = window.setTimeout(() => setPlay(false), 2400);
+        return () => window.clearTimeout(done);
+      }
+    } catch { /* storage unavailable: show the settled logo */ }
+  }, []);
+
+  useEffect(() => {
+    if (!overlay) return;
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [overlay]);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -50,15 +77,15 @@ export function SiteHeader() {
   const current = (href: string) => (pathname === href ? "page" : undefined);
 
   return (
-    <header className="ww-header">
+    <header className="ww-header" data-overlay={overlay && !scrolled && !open ? "true" : undefined}>
       <div className="ww-wrap ww-header-row">
         <Link href="/" className="ww-logo" aria-current={current("/")}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- static SVG lockup */}
-          <img src="/brand/watershed-watch-horizontal.svg" alt="Watershed Watch home" width={157} height={32} />
+          <span className="ww-visually-hidden">Watershed Watch home</span>
+          <IdentityReveal layout="horizontal" play={play} dark={overlay && !scrolled && !open} />
         </Link>
         <nav className="ww-nav" aria-label="Main">
           {links.map((link) => <Link key={link.href} href={link.href} aria-current={current(link.href)}>{link.label}</Link>)}
-          <DashboardLink className="ww-button">Open the dashboard</DashboardLink>
+          <DashboardLink className="ww-button" aria-current={current("/dashboard")}>Dashboard</DashboardLink>
         </nav>
         <button
           ref={toggleRef}
@@ -73,7 +100,7 @@ export function SiteHeader() {
       </div>
       <div id="ww-menu" ref={menuRef} className="ww-menu" hidden={!open}>
         <nav aria-label="Main" className="ww-wrap">
-          <DashboardLink className="ww-menu-primary">Open the dashboard</DashboardLink>
+          <DashboardLink className="ww-menu-primary">Explore the dashboard</DashboardLink>
           <Link href="/" aria-current={current("/")}>Home</Link>
           {links.map((link) => <Link key={link.href} href={link.href} aria-current={current(link.href)}>{link.label}</Link>)}
         </nav>

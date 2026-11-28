@@ -17,7 +17,8 @@ import { CalciteIcon, formatShortDate, parameterDefinitions, rangeStart, type Mo
 type DataSubview = "readings" | "series";
 const NO_WATERSHED = "__none__";
 
-export function DashboardShell() {
+/** The public dashboard. `embedded` hides its own brand and links when it sits under the site header. */
+export function DashboardShell({ embedded = false }: { embedded?: boolean } = {}) {
   const [activeRange, setActiveRange] = useState<RangeName>("90D");
   const [activeParameter, setActiveParameter] = useState<DashboardParameter>("waterTemperature");
   const [sites, setSites] = useState<DashboardSite[]>([]);
@@ -142,18 +143,22 @@ export function DashboardShell() {
   const recordsPhase: RecordsPhase = loadingSites ? "loading" : dataError || !source ? "error" : sites.length === 0 ? "empty" : "ready";
 
   return (
-    <main className="dashboard-shell" data-mobile-view={mobileView} data-source-connected={sourceConnected ? "true" : "false"} data-empty={noPublicSites ? "true" : "false"}>
+    <main id="main" tabIndex={-1} className="dashboard-shell" data-mobile-view={mobileView} data-source-connected={sourceConnected ? "true" : "false"} data-empty={noPublicSites ? "true" : "false"}>
       <header className="app-bar">
         <div className="brand-block">
-          <Link href="/" className="dashboard-brand">
-            {/* eslint-disable-next-line @next/next/no-img-element -- static SVG lockup */}
-            <img src="/brand/watershed-watch-horizontal.svg" alt="Watershed Watch home" width={147} height={30} />
-          </Link>
+          {!embedded && (
+            <Link href="/" className="dashboard-brand">
+              {/* eslint-disable-next-line @next/next/no-img-element -- static SVG lockup */}
+              <img src="/brand/watershed-watch-horizontal.svg" alt="Watershed Watch home" width={147} height={30} />
+            </Link>
+          )}
           <h1 className="dashboard-title">Public dashboard</h1>
-          <nav className="dashboard-nav" aria-label="Site">
-            <Link href="/how-it-works">How it works</Link>
-            <Link href="/about">About</Link>
-          </nav>
+          {!embedded && (
+            <nav className="dashboard-nav" aria-label="Site">
+              <Link href="/how-it-works">How it works</Link>
+              <Link href="/about">About</Link>
+            </nav>
+          )}
         </div>
         {loadingSites ? (
           <span className="dashboard-availability-note" role="status">Checking for approved records…</span>
