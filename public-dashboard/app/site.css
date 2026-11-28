@@ -373,3 +373,11 @@ html[data-menu-open] { overflow: hidden; }
 }
 .ww-about-photo { aspect-ratio: 21 / 9; border-radius: var(--pww-radius-md); }
 @media (max-width: 760px) { .ww-about-photo { aspect-ratio: 4 / 3; } }
+
+/* Dashboard full screen: the browser's full screen, or the site header hidden where that is not allowed. */
+.ww-app-frame:fullscreen, .ww-app-frame[data-focus="true"] { --ww-header: 0px; background: var(--pww-canvas); }
+.ww-app-frame:fullscreen .ww-header, .ww-app-frame[data-focus="true"] .ww-header { display: none; }
+.ww-app-frame .dashboard-fullscreen { margin-left: 12px; height: 30px; padding: 0 12px; border: 1px solid var(--pww-line-input); border-radius: var(--pww-radius-md); background: var(--pww-surface); color: var(--pww-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.ww-app-frame .dashboard-fullscreen:hover { background: var(--pww-primary-soft); }
+.ww-app-frame .dashboard-fullscreen:focus-visible { outline: 2px solid var(--pww-primary); outline-offset: 2px; }
+@media (max-width: 760px) { .ww-app-frame .dashboard-fullscreen { display: none; } }

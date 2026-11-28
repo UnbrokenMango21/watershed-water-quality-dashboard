@@ -186,6 +186,7 @@ export function DashboardShell({ embedded = false }: { embedded?: boolean } = {}
             </Link>
           )}
           <h1 className="dashboard-title">Public dashboard</h1>
+          {embedded && <FullScreenToggle />}
           <div className="center-view-tabs" role="group" aria-label="Dashboard view">
             <button type="button" className={centerView === "map" ? "active" : ""} aria-pressed={centerView === "map"} onClick={() => setCenterView("map")}>Map</button>
             <button type="button" className={centerView === "charts" ? "active" : ""} aria-pressed={centerView === "charts"} onClick={openCharts}>Charts</button>
@@ -296,5 +297,34 @@ export function DashboardShell({ embedded = false }: { embedded?: boolean } = {}
         ) : <SiteDetail site={selectedSite} condition={selectedCondition} />}
       </section>
     </main>
+  );
+}
+
+/** Shows the dashboard on its own: true full screen where the browser allows it, otherwise without the site header. */
+function FullScreenToggle() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const sync = () => {
+      const frame = document.querySelector<HTMLElement>(".ww-app-frame");
+      setOn(Boolean(document.fullscreenElement) || frame?.dataset.focus === "true");
+    };
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  const toggle = async () => {
+    const frame = document.querySelector<HTMLElement>(".ww-app-frame");
+    if (!frame) return;
+    if (document.fullscreenElement) { await document.exitFullscreen().catch(() => undefined); return; }
+    if (frame.dataset.focus === "true") { delete frame.dataset.focus; setOn(false); return; }
+    if (document.fullscreenEnabled) {
+      try { await frame.requestFullscreen(); return; } catch { /* fall back to hiding the site header */ }
+    }
+    frame.dataset.focus = "true";
+    setOn(true);
+  };
+  return (
+    <button type="button" className="dashboard-fullscreen" aria-pressed={on} onClick={toggle}>
+      {on ? "Exit full screen" : "Full screen"}
+    </button>
   );
 }
