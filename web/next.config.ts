@@ -1,8 +1,27 @@
 import type { NextConfig } from 'next';
 
-// Baseline response hardening. No CSP yet: ArcGIS loads workers and tiles from
-// several Esri hosts, so a policy needs its own browser-tested pass.
+// Content Security Policy for the reviewer console. Firebase Auth, Firestore and Storage use
+// *.googleapis.com; callable functions run on us-east4 (*.cloudfunctions.net / *.run.app); the
+// Auth helper iframe lives on the project's firebaseapp.com domain. The sample-location map uses
+// ArcGIS like the public dashboard (assets and blob: workers from js.arcgis.com, WebAssembly).
+const csp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.arcgis.com https://apis.google.com blob:",
+  "worker-src 'self' blob:",
+  "connect-src 'self' https://*.googleapis.com https://*.cloudfunctions.net https://*.run.app https://*.firebaseapp.com https://js.arcgis.com https://*.arcgis.com https://*.arcgisonline.com",
+  "img-src 'self' data: blob: https://firebasestorage.googleapis.com https://*.googleusercontent.com https://js.arcgis.com https://*.arcgis.com https://*.arcgisonline.com",
+  "style-src 'self' 'unsafe-inline' https://js.arcgis.com",
+  "font-src 'self' data: https://js.arcgis.com",
+  "frame-src 'self' https://*.firebaseapp.com https://*.watershedwatch.app",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+  "upgrade-insecure-requests",
+].join("; ");
+
 const securityHeaders = [
+  { key: "Content-Security-Policy", value: csp },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
