@@ -22,3 +22,7 @@ Agents must not make scientific approval decisions, expose secrets, certify Work
 ## Execution policy — 2026-10-16 continuation
 
 Group related implementation/polish into meaningful batches. Use the smallest relevant development checks; preserve security/scientific/authorization/publication contracts. Reserve full simulator/browser/platform verification for affected-workflow milestones and final merge/release. Prefer final GitHub-hosted CI, one heavyweight local build/simulator, and one reused independent reviewer. Do not rerun passed suites without a relevant new change or unresolved concern.
+
+## Android field release · 2026-11-28
+
+Codex owns Android field collection and candidate verification in the linked `Android Field Release` worktree on `codex/android-field-release-2026-11-28`, from GitHub main `6c1ec500a77273f245de8500ee8a8e8ff048eb19`. Claude owns shared site activation, Firebase, identity, media moderation, iOS and publication. Native photos stay disabled pending those gates. Preserve existing catalog and observation history. No shared deployment or main merge from this lane.
