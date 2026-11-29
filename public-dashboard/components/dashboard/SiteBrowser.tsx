@@ -29,7 +29,7 @@ export function SiteBrowser(props: {
     <aside className="site-browser" aria-label="Monitoring sites">
       <div className="panel-heading">
         <div>
-          <h2>Monitoring sites</h2>
+          <h2>Monitoring Sites</h2>
           <span className="site-count">{loading ? "Checking for approved records…" : sourceUnavailable ? "Records unavailable" : sites.length ? `${filteredSites.length} of ${sites.length} sites` : "No published sites yet"}</span>
         </div>
       </div>

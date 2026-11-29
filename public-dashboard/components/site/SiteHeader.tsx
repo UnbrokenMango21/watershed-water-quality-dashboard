@@ -7,9 +7,11 @@ import { IdentityReveal } from "@/components/brand/IdentityReveal";
 import { DashboardLink } from "./DashboardLink";
 
 const links = [
-  { href: "/how-it-works", label: "How it works" },
+  { href: "/research", label: "Research" },
+  { href: "/how-it-works", label: "How It Works" },
+  { href: "/gallery", label: "Gallery" },
   { href: "/about", label: "About" },
-  { href: "/get-the-app", label: "Get the app" },
+  { href: "/get-the-app", label: "Get the App" },
 ] as const;
 
 const REVEAL_KEY = "ww-reveal-played";
@@ -100,7 +102,7 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
       </div>
       <div id="ww-menu" ref={menuRef} className="ww-menu" hidden={!open}>
         <nav aria-label="Main" className="ww-wrap">
-          <DashboardLink className="ww-menu-primary">Explore the dashboard</DashboardLink>
+          <DashboardLink className="ww-menu-primary">Explore the Dashboard</DashboardLink>
           <Link href="/" aria-current={current("/")}>Home</Link>
           {links.map((link) => <Link key={link.href} href={link.href} aria-current={current(link.href)}>{link.label}</Link>)}
         </nav>

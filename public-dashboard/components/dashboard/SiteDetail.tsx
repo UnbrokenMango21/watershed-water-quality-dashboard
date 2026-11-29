@@ -11,7 +11,7 @@ export function SiteDetail({ site, condition }: { site: DashboardSite | null; co
   if (!site) {
     return (
       <aside className="site-detail site-detail-empty" aria-label="Selected site details">
-        <div className="detail-heading"><span className="eyebrow">Selected site</span><h2>No site selected</h2><p>Choose a site from the list or the map.</p></div>
+        <div className="detail-heading"><span className="eyebrow">Selected site</span><h2>No Site Selected</h2><p>Choose a site from the list or the map.</p></div>
         <div className="detail-context-empty" role="status"><CalciteIcon icon="pin" label="No monitoring site selected" /><strong>Readings appear here</strong><span>Select a site to see its most recent reviewed sample.</span></div>
       </aside>
     );
@@ -42,7 +42,7 @@ export function SiteDetail({ site, condition }: { site: DashboardSite | null; co
 
       <section className="metrics" aria-label="Latest readings">
         <div className="metrics-heading">
-          <div><span className="eyebrow">Latest readings</span><h3>Water quality</h3></div>
+          <div><span className="eyebrow">Latest readings</span><h3>Water Quality</h3></div>
           {hasTrendInformation && (
             <div className="detail-info-wrap">
               <button type="button" className="info-button" aria-label="Explain trend indicators" aria-expanded={showTrendInfo} data-tooltip="About trends" onClick={() => setShowTrendInfo((value) => !value)}><CalciteIcon icon="information" label="About trends" /></button>

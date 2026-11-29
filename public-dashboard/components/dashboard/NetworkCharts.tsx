@@ -30,7 +30,7 @@ export function NetworkCharts({ status, records, sites, onRetry }: {
       <div className="network-charts-heading">
         <div>
           <span className="eyebrow">All monitoring sites</span>
-          <h2 id="network-charts-heading">Network charts</h2>
+          <h2 id="network-charts-heading">Network Charts</h2>
         </div>
         <p>Charts use approved, published observations only. Nothing is estimated or filled in.</p>
       </div>

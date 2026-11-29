@@ -7,20 +7,22 @@ export function SiteFooter() {
         <div className="ww-footer-brand">
           {/* eslint-disable-next-line @next/next/no-img-element -- static SVG lockup */}
           <img src="/brand/watershed-watch-horizontal.svg" alt="Watershed Watch" width={147} height={30} />
-          <p>Water quality readings from Central Pennsylvania streams, reviewed by a person before they are published.</p>
+          <p>Field observations of stream water quality in Central Pennsylvania, supporting watershed research at Penn State.</p>
         </div>
         <nav aria-label="Footer" className="ww-footer-nav">
           <Link href="/dashboard">Dashboard</Link>
-          <Link href="/how-it-works">How it works</Link>
+          <Link href="/research">Research</Link>
+          <Link href="/how-it-works">How It Works</Link>
+          <Link href="/gallery">Gallery</Link>
           <Link href="/about">About</Link>
-          <Link href="/get-the-app">Get the app</Link>
+          <Link href="/get-the-app">Get the App</Link>
         </nav>
         <nav aria-label="Policies" className="ww-footer-nav">
           <Link href="/privacy">Privacy</Link>
           <Link href="/accessibility">Accessibility</Link>
         </nav>
         <div className="ww-footer-credits">
-          <p>Photographs from the research program’s field work. Interface images show test data, not published readings.</p>
+          <p>Photographs from the research group’s field work. Interface images show test data, not published readings. Watershed Watch is an independent project site and is not the official website of Penn State or the WaQuM Lab.</p>
           <p>Watershed boundaries: <a href="https://www.usgs.gov/national-hydrography/watershed-boundary-dataset">USGS Watershed Boundary Dataset</a>. Basemaps and streams: Esri.</p>
         </div>
       </div>

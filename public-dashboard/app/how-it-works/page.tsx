@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { DashboardLink } from "@/components/site/DashboardLink";
+import { FieldStory } from "@/components/site/FieldStory";
 import { SitePage } from "@/components/site/SitePage";
 
 export const metadata: Metadata = {
-  title: "How it works",
+  title: "How It Works",
   description: "How a water quality reading moves from a phone at the stream, through automatic checks and human review, to the public dashboard.",
 };
 
@@ -12,14 +13,24 @@ export default function HowItWorksPage() {
   return (
     <SitePage>
       <header className="ww-wrap ww-page-head">
-        <h1>How a reading becomes public</h1>
-        <p className="ww-lead">Watershed Watch connects a phone app, automatic checks, a review console and a public dashboard. Each step has one job, and none of them can skip the step before it.</p>
+        <h1>How It Works</h1>
+        <p className="ww-lead">Every reading on the dashboard was collected in the field and checked by a person before anyone outside the project could see it.</p>
       </header>
 
-      <div className="ww-wrap ww-chapters">
-        <section className="ww-chapter" aria-labelledby="at-the-stream">
+      <section className="ww-wrap ww-section" aria-label="Four steps from stream to dashboard">
+        <FieldStory />
+        <p className="ww-section-foot"><DashboardLink className="ww-button ww-button-large">Explore the Dashboard</DashboardLink></p>
+      </section>
+
+      <section className="ww-wrap ww-section ww-details" aria-labelledby="details-title">
+        <header className="ww-section-head">
+          <h2 id="details-title">Methodology Details</h2>
+          <p className="ww-section-lead">For readers who want the specifics of each step.</p>
+        </header>
+      <div className="ww-chapters">
+        <details className="ww-chapter" id="at-the-stream">
+          <summary>At the Stream</summary>
           <div className="ww-chapter-copy">
-            <h2 id="at-the-stream">At the stream</h2>
             <p>A collector opens the app at a monitoring site, confirms the site and their GPS position, and records the method and instrument they used.</p>
             <p>They enter only what they measured. No single measurement is required, but weather, water color and flow are always noted, even when the answer is Unknown.</p>
             <p>Each value keeps the unit the collector chose, alongside a standard unit for comparison. Chloride, sulfate, nitrate and phosphate also record where and when they were analyzed.</p>
@@ -35,11 +46,11 @@ export default function HowItWorksPage() {
               <figcaption>Saved on the phone, waiting for a connection. Interface illustration.</figcaption>
             </figure>
           </div>
-        </section>
+        </details>
 
-        <section className="ww-chapter" aria-labelledby="frozen">
+        <details className="ww-chapter" id="frozen">
+          <summary>Submitted, Then Frozen</summary>
           <div className="ww-chapter-copy">
-            <h2 id="frozen">Submitted, then frozen</h2>
             <p>Submitting freezes that version of the record. Nobody can edit it afterwards, including the collector.</p>
             <p>If something needs fixing, the collector submits a correction as a new version. The original stays on file, unchanged, so the history of a reading is never lost.</p>
           </div>
@@ -49,19 +60,19 @@ export default function HowItWorksPage() {
               <figcaption>A mistyped value corrected as revision 2. Revision 1 is retained. Test values.</figcaption>
             </figure>
           </div>
-        </section>
+        </details>
 
-        <section className="ww-chapter" aria-labelledby="checked">
+        <details className="ww-chapter" id="checked">
+          <summary>Checked Automatically</summary>
           <div className="ww-chapter-copy">
-            <h2 id="checked">Checked automatically</h2>
             <p>A server process checks each submission for missing details, unit problems, timing and whether the recorded position matches the site. The results are attached for the reviewer.</p>
             <p>The checks can flag a submission but cannot approve it, and the phone cannot write check results or review decisions.</p>
           </div>
-        </section>
+        </details>
 
-        <section className="ww-chapter" aria-labelledby="reviewed">
+        <details className="ww-chapter" id="reviewed">
+          <summary>Reviewed by a Person</summary>
           <div className="ww-chapter-copy">
-            <h2 id="reviewed">Reviewed by a person</h2>
             <p>A reviewer opens the submission in the review console. They see the entered and standard values side by side, with the results of the checks.</p>
             <p>They make one decision: approve, request a correction with a reason the collector will see, or reject. Reviewers can’t change scientific values, and if a newer version arrives while they are deciding, the older decision is refused.</p>
           </div>
@@ -71,31 +82,31 @@ export default function HowItWorksPage() {
               <figcaption>Entered and standard values. Test record in a local test environment.</figcaption>
             </figure>
           </div>
-        </section>
+        </details>
 
-        <section className="ww-chapter" aria-labelledby="published">
+        <details className="ww-chapter" id="published">
+          <summary>Published as a Separate Step</summary>
           <div className="ww-chapter-copy">
-            <h2 id="published">Published as a separate step</h2>
             <p>Approval makes the current version eligible for publication. A server-side publisher then copies its public fields to the project’s map service.</p>
             <p>Approval and publication are kept apart. If publishing fails, the approval still stands and publishing is tried again. Only the latest approved version of a reading can be published.</p>
           </div>
-        </section>
+        </details>
 
-        <section className="ww-chapter" aria-labelledby="public">
+        <details className="ww-chapter" id="public">
+          <summary>Open to Everyone</summary>
           <div className="ww-chapter-copy">
-            <h2 id="public">Open to everyone</h2>
             <p>The dashboard reads public views that contain only allowed fields. If a view ever returns a field that isn’t on that list, the dashboard shows nothing rather than risk showing it.</p>
-            <p><DashboardLink className="ww-button">Open the dashboard</DashboardLink></p>
           </div>
-        </section>
+        </details>
       </div>
+      </section>
 
       <section className="ww-band" aria-labelledby="privacy-title">
         <div className="ww-wrap">
-          <h2 id="privacy-title">What is public and what stays private</h2>
+          <h2 id="privacy-title">What Is Public and What Stays Private</h2>
           <div className="ww-columns">
             <div>
-              <h3>On the public dashboard</h3>
+              <h3>On the Public Dashboard</h3>
               <ul className="ww-list">
                 <li>Published monitoring sites and their locations</li>
                 <li>When each sample was collected and approved</li>
@@ -104,7 +115,7 @@ export default function HowItWorksPage() {
               </ul>
             </div>
             <div>
-              <h3>Never published</h3>
+              <h3>Never Published</h3>
               <ul className="ww-list">
                 <li>Collector and reviewer names or accounts</li>
                 <li>Notes, comments and correction reasons</li>
@@ -117,7 +128,7 @@ export default function HowItWorksPage() {
       </section>
 
       <section className="ww-wrap ww-closing" aria-labelledby="empty-title">
-        <h2 id="empty-title">Why the dashboard may be empty</h2>
+        <h2 id="empty-title">Why the Dashboard May Be Empty</h2>
         <p>The system is running, but no reading has been published yet. The first publication waits for an authorized, non-test sample and a reviewer’s decision. Until then the dashboard shows reference geography only.</p>
       </section>
     </SitePage>
