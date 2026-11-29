@@ -26,3 +26,7 @@ Group related implementation/polish into meaningful batches. Use the smallest re
 ## Android field release · 2026-11-28
 
 Codex owns Android field collection and candidate verification in the linked `~/.codex/worktrees/android-field-release/Engineering` worktree on `codex/android-field-release-2026-11-28`, from GitHub main `6c1ec500a77273f245de8500ee8a8e8ff048eb19`. Claude owns shared site activation, Firebase, identity, media moderation, iOS and publication. Native photos stay disabled pending those gates. Preserve existing catalog and observation history. No shared deployment or main merge from this lane.
+
+Android field candidate 1.0.1 (10001) is pinned to `4fd45c6b8dd0fd9ea71618c298b29d32af3ab392`. See [Android field release evidence](../docs/ANDROID_FIELD_RELEASE_2026-11-28.md). Live Firestore returned zero active sites on the final device and independent server checks. The shared catalog owner should confirm and activate a verified site before live field acceptance. Android did not alter catalog data. Physical location returned 100 m, outside the 20 m target.
+
+QC follow-up: the registered designated admin email is unverified and the account has no admin claim or matching profile. Use the existing verified-email bootstrap once the owner completes verification. The historical IntelliJ 400 reproduces with collection-group scope only. The current diagnostic counts top-level submissions, passed for all 19 catalog entries, and its local launcher now propagates failures. No shared index deployment is required for that query.
