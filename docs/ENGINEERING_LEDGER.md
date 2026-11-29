@@ -22,22 +22,25 @@ Shared ownership record for concurrent work by Claude and Codex. Read this befor
 - Open a pull request per workstream; the owner merges.
 - Record each finished item below with commit, test and result.
 
-## Live state (2026-11-28)
+## Live state (2026-11-28 20:40 ET)
 
 | Item | State | Evidence |
 | --- | --- | --- |
-| `main` | 6c1ec50 | PR #64 merged |
-| Websites | watershedwatch.app, review.watershedwatch.app on App Hosting | LIVE_VERIFIED 2026-11-28 |
-| iOS | TestFlight 1.0.0 (19) | Processed, compliance done |
-| Android | Play internal testing 1.0.0 (10000) | Published 2026-11-28 |
+| `main` | dc088d6 | PRs #65 (website, 6772754) and #66 (README) merged |
+| Website | watershedwatch.app serving 6772754 | Rollout 19:33 ET; /, /research, /gallery, /dashboard return 200 |
+| QC Console | review.watershedwatch.app at 6c1ec50 | Unchanged tonight |
+| iOS | TestFlight 1.0.0 (19); App Store version 1.0 draft with build 19 | Not submitted |
+| Android | Play internal testing 1.0.0 (10000) live; 1.0.1 (10001) signed locally, draft internal release (Codex) | PR #67 open as draft |
+| Site catalog | No active sites; SITE-SYNTHETIC-001 set inactive 19:35 ET | Firestore console |
 | Firestore rules / functions | Rules from 27e12fe, functions Node 24 | Deployed 2026-11-28 |
 
 ## Workstreams
 
 | Started | Owner | Branch / worktree | Scope | Status |
 | --- | --- | --- | --- | --- |
-| 2026-11-28 19:15 | Claude | `final/research-site-2026-11-28` | Research-led website, Research and Gallery pages, title case, README reconciliation | In progress |
-| 2026-11-28 | Codex | (Codex to fill in) | Android GPS, site picker, Compose usability, next Android release candidate | In progress |
+| 2026-11-28 19:15 | Claude | `final/research-site-2026-11-28`, `final/readme-2026-11-28` | Research-led website, Research and Gallery pages, title case, README reconciliation | Done: 6772754, dc088d6 |
+| 2026-11-28 20:00 | Claude | none | Live screenshots, delivery folder, App Store draft metadata | Done; iOS submission waits on Parth |
+| 2026-11-28 | Codex | `codex/android-field-release-2026-11-28` (PR #67) | Android 1.0.1 (10001): location, offline drafts, confirmed sync; signing and internal upload | In progress |
 
 ## Open handoffs to Codex
 
