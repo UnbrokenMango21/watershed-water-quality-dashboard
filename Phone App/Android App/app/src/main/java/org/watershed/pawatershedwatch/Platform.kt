@@ -8,86 +8,96 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
-import android.os.Build
 import android.os.Bundle
-import android.os.CancellationSignal
-import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import androidx.core.net.toUri
-import kotlin.math.abs
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.withTimeoutOrNull
 
-@SuppressLint("MissingPermission")
-@Suppress("DEPRECATION")
-fun captureCurrentLocation(context: Context, onResult: (Location?) -> Unit) {
-    val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-    if (!coarse) {
-        onResult(null)
-        return
-    }
-    val manager = context.getSystemService(LocationManager::class.java)
-    val provider = when {
-        manager.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
-        manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
-        else -> null
-    }
-    if (provider == null) {
-        onResult(null)
-        return
-    }
-    if (Build.VERSION.SDK_INT >= 30) {
-        val signal = CancellationSignal()
-        val handler = Handler(Looper.getMainLooper())
-        var completed = false
-        fun finish(location: Location?) {
-            if (completed) return
-            completed = true
-            handler.removeCallbacksAndMessages(null)
-            signal.cancel()
-            onResult(location?.takeIf(::isUsableFieldFix))
-        }
-        handler.postDelayed({ finish(null) }, LOCATION_TIMEOUT_MS)
-        manager.getCurrentLocation(provider, signal, context.mainExecutor, ::finish)
-    } else {
-        val handler = Handler(Looper.getMainLooper())
-        var completed = false
-        val listener = object : LocationListener {
-            override fun onLocationChanged(location: Location) {
-                finish(location)
-            }
-            override fun onProviderDisabled(provider: String) = finish(null)
-            override fun onProviderEnabled(provider: String) = Unit
-            @Deprecated("Legacy callback")
-            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
-
-            private fun finish(location: Location?) {
-                if (completed) return
-                completed = true
-                handler.removeCallbacksAndMessages(null)
-                manager.removeUpdates(this)
-                onResult(location?.takeIf(::isUsableFieldFix))
-            }
-        }
-        handler.postDelayed({
-            if (!completed) {
-                completed = true
-                manager.removeUpdates(listener)
-                onResult(null)
-            }
-        }, LOCATION_TIMEOUT_MS)
-        manager.requestSingleUpdate(provider, listener, Looper.getMainLooper())
-    }
+internal enum class LocationStatus(val title: String, val detail: String) {
+    Idle("Use current location", "Stand at the sampling site before capturing its position."),
+    Searching("Finding your location", "Looking for a recent position…"),
+    Denied("Location permission needed", "Allow location while using Watershed Watch in app settings."),
+    Disabled("Location is turned off", "Turn on Location in device settings, then try again."),
+    Unavailable("No current position", "Move to open sky and try again. Precise location may improve the result."),
+    Captured("Position captured", ""),
 }
 
-private const val LOCATION_TIMEOUT_MS = 15_000L
-private const val MAX_LOCATION_AGE_MS = 30_000L
+internal data class LocationResult(val status: LocationStatus, val location: Location? = null, val approximate: Boolean = false)
+
+internal fun Context.locationGranted(permission: String) =
+    ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+/** Use the platform fused, satellite and network providers available on this device. Prefer a
+ * field-quality fix, retaining the best recent lower-accuracy result until the deadline. */
+@SuppressLint("MissingPermission")
+internal suspend fun captureCurrentLocation(context: Context): LocationResult {
+    val precise = context.locationGranted(Manifest.permission.ACCESS_FINE_LOCATION)
+    if (!precise && !context.locationGranted(Manifest.permission.ACCESS_COARSE_LOCATION)) return LocationResult(LocationStatus.Denied)
+    val manager = context.getSystemService(LocationManager::class.java) ?: return LocationResult(LocationStatus.Unavailable)
+    if (!LocationManagerCompat.isLocationEnabled(manager)) return LocationResult(LocationStatus.Disabled)
+    var best: Location? = null
+    try {
+        val providers = listOfNotNull("fused", LocationManager.GPS_PROVIDER.takeIf { precise }, LocationManager.NETWORK_PROVIDER)
+            .filter { it in manager.allProviders && manager.isProviderEnabled(it) }
+        if (providers.isEmpty()) return LocationResult(LocationStatus.Unavailable)
+        withTimeoutOrNull(20_000L) {
+            callbackFlow {
+                val listener = object : LocationListener {
+                    override fun onLocationChanged(location: Location) { trySend(location) }
+                    override fun onProviderDisabled(provider: String) {
+                        if (providers.none(manager::isProviderEnabled)) close()
+                    }
+                    override fun onProviderEnabled(provider: String) = Unit
+                    @Deprecated("Legacy callback")
+                    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+                }
+                try {
+                    var registered = false
+                    for (provider in providers) {
+                        try {
+                            manager.getLastKnownLocation(provider)?.let { trySend(it) }
+                            manager.requestLocationUpdates(provider, 1_000L, 0f, listener, Looper.getMainLooper())
+                            registered = true
+                        } catch (_: IllegalArgumentException) {
+                            // The provider can disappear between enumeration and registration.
+                        } catch (_: SecurityException) {
+                            // An OEM can restrict individual providers for approximate permission.
+                        }
+                    }
+                    if (!registered) close()
+                    awaitClose()
+                } finally {
+                    manager.removeUpdates(listener)
+                }
+            }.firstOrNull { fix ->
+                if (!isUsableFieldFix(fix)) return@firstOrNull false
+                val previous = best?.takeIf(::isUsableFieldFix)
+                if (previous == null || fix.accuracy <= previous.accuracy) best = fix
+                !precise || fix.accuracy <= 20f
+            }
+        }
+    } catch (_: SecurityException) {
+        return LocationResult(LocationStatus.Denied)
+    }
+    if (!context.locationGranted(Manifest.permission.ACCESS_COARSE_LOCATION)) return LocationResult(LocationStatus.Denied)
+    if (!LocationManagerCompat.isLocationEnabled(manager)) return LocationResult(LocationStatus.Disabled)
+    val fix = best?.takeIf(::isUsableFieldFix) ?: return LocationResult(LocationStatus.Unavailable)
+    return LocationResult(LocationStatus.Captured, fix, !precise)
+}
 
 internal fun isUsableFieldFix(location: Location): Boolean =
     location.latitude in -90.0..90.0 && location.longitude in -180.0..180.0 &&
         !(location.latitude == 0.0 && location.longitude == 0.0) &&
-        location.accuracy.isFinite() && location.accuracy >= 0 &&
-        abs(System.currentTimeMillis() - location.time) <= MAX_LOCATION_AGE_MS
+        location.hasAccuracy() && location.accuracy.isFinite() && location.accuracy >= 0 &&
+        location.elapsedRealtimeNanos > 0 &&
+        SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos in 0L..30_000_000_000L
 
 fun openAppSettings(context: Context) {
     context.startActivity(

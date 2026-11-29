@@ -380,21 +380,21 @@ private fun ObservationHomeRow(record: ObservationRecord, onClick: () -> Unit) {
 
 @Composable
 fun SelectSiteScreen(model: AppViewModel, onBack: () -> Unit, onProposals: () -> Unit = {}, onNext: () -> Unit) {
-    var search by remember { mutableStateOf("") }
-    val visible = model.sites.filter { site ->
-        (model.connection != ConnectionState.Offline || site.cached) &&
-            (search.isBlank() || site.name.contains(search, true) || site.county.contains(search, true) || site.watershed.contains(search, true))
-    }
+    var search by rememberSaveable { mutableStateOf("") }
+    val focus = LocalFocusManager.current
+    val request = if (model.sites.isNotEmpty()) rememberLocationRequest(autoStart = true, refreshOnResume = true) else null
+    val here = request?.result?.location
+    val visible = remember(model.sites, search, here) { rankSites(model.sites, search, here) }
     Scaffold(
         topBar = { FieldTopBar("Select Site", onBack) },
         bottomBar = {
-            model.draft?.siteId?.let {
+            model.selectedSite()?.let {
                 WorkflowFooter(1, "Visit Details", onNext = { model.setStep(2); onNext() })
             }
         },
     ) { padding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             FieldLabel("Choose one sampling site", required = true, style = MaterialTheme.typography.titleMedium)
@@ -403,7 +403,7 @@ fun SelectSiteScreen(model: AppViewModel, onBack: () -> Unit, onProposals: () ->
                 Spacer(Modifier.width(8.dp))
                 Text("Propose a new site or a coordinate correction")
             }
-            if (model.connection == ConnectionState.Offline) {
+            if (model.connection == ConnectionState.Offline && model.sites.isNotEmpty()) {
                 StatusPanel("Cached sites", "You can keep working. Site details were saved on this phone.", Goldenrod, Icons.Rounded.Cached)
             }
             OutlinedTextField(
@@ -417,10 +417,28 @@ fun SelectSiteScreen(model: AppViewModel, onBack: () -> Unit, onProposals: () ->
             )
             when {
                 model.sitesLoading && visible.isEmpty() -> Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                visible.isEmpty() -> StatusPanel("No sites found", "Try another name or reconnect to load uncached sites.", Water, Icons.Rounded.Search)
-                else -> Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    visible.forEach { site ->
-                        SiteRow(site, selected = model.draft?.siteId == site.id) { model.selectSite(site) }
+                model.sites.isEmpty() && (model.siteLoadError != null || model.connection == ConnectionState.Offline) -> {
+                    StatusPanel("Site catalog unavailable", "Reconnect to load the approved sites for your account.", Water, Icons.Rounded.CloudOff)
+                    TextButton(onClick = model::refreshSites) { Text("Retry catalog") }
+                }
+                model.sites.isEmpty() -> StatusPanel("No active sampling sites", "Contact your program coordinator for an approved sampling site.", Water, Icons.Rounded.LocationOn)
+                visible.isEmpty() -> StatusPanel("No matching sites", "Try another name, code, county or watershed.", Water, Icons.Rounded.Search)
+                else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (request != null && here == null) {
+                        val status = request.result.status
+                        if (status == LocationStatus.Searching) Text("Finding nearby sites…")
+                        else if (status != LocationStatus.Idle) {
+                            Text(status.title + ". Choose a site from the list or try location again.")
+                            if (status == LocationStatus.Denied || status == LocationStatus.Disabled) {
+                                TextButton(onClick = request.settings) { Text("Location settings") }
+                            } else TextButton(onClick = request.retry) { Text("Retry location") }
+                        }
+                    }
+                    visible.forEach { row ->
+                        SiteRow(row, selected = model.draft?.siteId == row.site.id) {
+                            focus.clearFocus()
+                            model.selectSite(row.site)
+                        }
                     }
                     Spacer(Modifier.height(128.dp))
                 }
@@ -430,7 +448,8 @@ fun SelectSiteScreen(model: AppViewModel, onBack: () -> Unit, onProposals: () ->
 }
 
 @Composable
-private fun SiteRow(site: Site, selected: Boolean, onClick: () -> Unit) {
+private fun SiteRow(row: RankedSite, selected: Boolean, onClick: () -> Unit) {
+    val site = row.site
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
@@ -443,7 +462,8 @@ private fun SiteRow(site: Site, selected: Boolean, onClick: () -> Unit) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(site.name, style = MaterialTheme.typography.titleMedium)
                 // Only show the parts the catalog actually provides; never an orphan separator or blank line.
-                listOf(site.county, site.distance).filter(String::isNotBlank).joinToString(" · ").takeIf(String::isNotEmpty)?.let {
+                val distance = row.meters?.let { if (it < 1000) "${it.toInt()} m" else "%.1f km".format(it / 1000) }
+                listOfNotNull(if (row.nearest) "Nearest" else null, site.county, distance).filter(String::isNotBlank).joinToString(" · ").takeIf(String::isNotEmpty)?.let {
                     Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (site.watershed.isNotBlank()) {
