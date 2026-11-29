@@ -30,7 +30,7 @@ export function ChartPanel({ site, sourceConnected, recordsLoading, activeParame
         <div className="trend-toolbar compact-context-toolbar">
           <div className="trend-title-block">
             <span className="eyebrow">Readings over time</span>
-            <div className="trend-title-line"><h2 id="trend-heading">Time series</h2></div>
+            <div className="trend-title-line"><h2 id="trend-heading">Time Series</h2></div>
           </div>
         </div>
         <div className="chart-context-empty" role="status">

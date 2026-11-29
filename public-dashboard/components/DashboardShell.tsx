@@ -185,7 +185,7 @@ export function DashboardShell({ embedded = false }: { embedded?: boolean } = {}
               <img src="/brand/watershed-watch-horizontal.svg" alt="Watershed Watch home" width={147} height={30} />
             </Link>
           )}
-          <h1 className="dashboard-title">Public dashboard</h1>
+          <h1 className="dashboard-title">Water Quality Dashboard</h1>
           {embedded && <FullScreenToggle />}
           <div className="center-view-tabs" role="group" aria-label="Dashboard view">
             <button type="button" className={centerView === "map" ? "active" : ""} aria-pressed={centerView === "map"} onClick={() => setCenterView("map")}>Map</button>
@@ -193,8 +193,8 @@ export function DashboardShell({ embedded = false }: { embedded?: boolean } = {}
           </div>
           {!embedded && (
             <nav className="dashboard-nav" aria-label="Site">
-              <Link href="/how-it-works">How it works</Link>
-              <Link href="/about">About</Link>
+              <Link href="/research">Research</Link>
+              <Link href="/how-it-works">How It Works</Link>
             </nav>
           )}
         </div>

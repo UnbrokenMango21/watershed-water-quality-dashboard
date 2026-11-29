@@ -4,20 +4,31 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { fieldPhotos, galleryOrder } from "@/lib/site/photos";
 import { Photo } from "./Photo";
 
-const featured = galleryOrder.slice(0, 7);
+/** Layout for each position: column span on desktop, and whether it takes two rows. */
+const layout: ReadonlyArray<{ span: 4 | 6 | 8 | 12; tall?: boolean }> = [
+  { span: 8, tall: true }, { span: 4 }, { span: 4 },
+  { span: 4 }, { span: 4 }, { span: 4 },
+  { span: 4 }, { span: 8 },
+  { span: 6 }, { span: 6 },
+  { span: 4, tall: true }, { span: 8 }, { span: 4 }, { span: 4 },
+  { span: 12 },
+];
 
-/** Home page gallery: an editorial grid of seven photos and a full-screen viewer for the whole set. */
-export function FieldGallery() {
+/**
+ * The full field gallery. Captions appear on hover or keyboard focus on wide screens; on every device
+ * the photo opens in a viewer that shows its caption, so nothing depends on hover alone.
+ */
+export function GalleryGrid() {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const [index, setIndex] = useState(0);
   const count = galleryOrder.length;
 
-  const open = (at: number, opener: HTMLElement) => {
+  const open = useCallback((at: number, opener: HTMLElement | null) => {
     openerRef.current = opener;
     setIndex(at);
     dialogRef.current?.showModal();
-  };
+  }, []);
   const close = () => dialogRef.current?.close();
   const step = useCallback((delta: number) => setIndex((i) => (i + delta + count) % count), [count]);
 
@@ -34,23 +45,30 @@ export function FieldGallery() {
     return () => { dialog.removeEventListener("keydown", onKey); dialog.removeEventListener("close", onClose); };
   }, [step]);
 
+  // A link from the home page (/gallery#photo-id) opens that photograph directly.
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    const at = galleryOrder.indexOf(id as (typeof galleryOrder)[number]);
+    if (at >= 0) open(at, document.getElementById(`photo-${id}`));
+  }, [open]);
+
   const current = fieldPhotos[galleryOrder[index]];
 
   return (
     <>
-      <ul className="ww-gallery" role="list">
-        {featured.map((id, i) => (
-          <li key={id} className={`ww-gallery-item ww-gallery-item-${i + 1}`}>
-            <button type="button" className="ww-gallery-button" onClick={(e) => open(i, e.currentTarget)} aria-label={`View larger: ${fieldPhotos[id].caption}`}>
-              <Photo id={id} sizes={i === 0 ? "(min-width: 960px) 58vw, 100vw" : "(min-width: 960px) 30vw, 50vw"} />
-            </button>
-            <p className="ww-gallery-caption">{fieldPhotos[id].caption}</p>
-          </li>
-        ))}
+      <ul className="ww-mosaic" role="list">
+        {galleryOrder.map((id, i) => {
+          const cell = layout[i] ?? { span: 4 };
+          return (
+            <li key={id} id={id} className="ww-mosaic-item" data-span={cell.span} data-tall={cell.tall ? "true" : undefined}>
+              <button id={`photo-${id}`} type="button" className="ww-mosaic-button" onClick={(e) => open(i, e.currentTarget)} aria-label={`View larger: ${fieldPhotos[id].caption}`}>
+                <Photo id={id} sizes={cell.span >= 8 ? "(min-width: 960px) 66vw, 100vw" : "(min-width: 960px) 34vw, 50vw"} />
+                <span className="ww-mosaic-caption" aria-hidden="true">{fieldPhotos[id].caption}</span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
-      <p className="ww-gallery-more">
-        <button type="button" className="ww-text-button" onClick={(e) => open(0, e.currentTarget)}>View all {count} photographs</button>
-      </p>
 
       <dialog ref={dialogRef} className="ww-viewer" aria-label="Field photographs" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
         <div className="ww-viewer-frame">

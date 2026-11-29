@@ -2,7 +2,7 @@ import { DashboardShell } from "@/components/DashboardShell";
 import { SiteHeader } from "@/components/site/SiteHeader";
 
 export const metadata = {
-  title: "Public dashboard",
+  title: "Water Quality Dashboard",
   description: "Explore monitoring sites and approved water quality readings for Central Pennsylvania streams.",
   alternates: { canonical: "/dashboard" },
 };

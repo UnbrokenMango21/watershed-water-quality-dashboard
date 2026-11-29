@@ -22,8 +22,8 @@ export const channels: readonly Channel[] = [
   },
   {
     platform: "Android",
-    status: "in-development",
-    headline: "Not available yet",
-    detail: "An Android version is in development. It is not on Google Play, and there is no download to install.",
+    status: "invitation",
+    headline: "In testing, by invitation",
+    detail: "The Android app is in internal testing with the field team through Google Play. Team members are added by the project and install it from a Google Play testing link. It is not publicly listed on Google Play.",
   },
 ];

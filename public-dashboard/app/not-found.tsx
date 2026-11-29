@@ -14,7 +14,7 @@ export default function NotFound() {
           <h1 id="not-found-title">This stream doesn’t go anywhere.</h1>
           <p className="ww-hero-lead">The link may be out of date. Try the dashboard or start from the home page.</p>
           <div className="ww-actions">
-            <DashboardLink className="ww-button ww-button-large ww-button-light">Explore the dashboard</DashboardLink>
+            <DashboardLink className="ww-button ww-button-large ww-button-light">Explore the Dashboard</DashboardLink>
             <Link href="/" className="ww-button ww-button-large ww-button-ghost">Home</Link>
           </div>
         </div>
