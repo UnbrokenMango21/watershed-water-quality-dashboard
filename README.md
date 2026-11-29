@@ -2,9 +2,15 @@
 
 ![Watershed Watch](brand/logo/watershed-watch-horizontal.svg)
 
-Watershed Watch is a water quality monitoring system for Central Pennsylvania streams, built for a Penn State watershed research program. Field collectors record stream visits in native phone apps. Every submission is checked on the server and reviewed by a person before anything can reach the public. Approved readings are published through ArcGIS to a public website and dashboard that never see collector identities, reviewer notes or private workflow data.
+**Stream water quality in Central Pennsylvania, collected in the field and reviewed before it is published.**
 
-The point of the design is a field record whose history can be trusted: what was originally entered, what changed, who reviewed it and what was approved for publication.
+[Website](https://watershedwatch.app) · [Water Quality Dashboard](https://watershedwatch.app/dashboard) · [Research](https://watershedwatch.app/research) · [QC Console (team only)](https://review.watershedwatch.app)
+
+Watershed Watch supports stream monitoring in the [Water Quality Management (WaQuM) Lab](https://sites.psu.edu/waqumlab/) in Penn State's Department of Agricultural and Biological Engineering. Field collectors record site visits in native iPhone and Android apps. Every submission is checked on the server and reviewed by a person before anything can reach the public. Approved readings are published through ArcGIS to a public website and dashboard that never see collector identities, reviewer notes or private workflow data.
+
+The design goal is a field record whose history can be trusted: what was originally entered, what changed, who reviewed it and what was approved for publication.
+
+![The Water Quality Dashboard over Central Pennsylvania, with no published readings yet](public-dashboard/public/media/dashboard-today.webp)
 
 No readings have been published yet. Test observations stay private and are never published.
 
@@ -30,26 +36,23 @@ flowchart LR
 5. Only the current approved revision is eligible to publish. Approval and successful publication are separate states. The publisher runs on the server and is switched off until the first authorized publication.
 6. The public site reads only anonymous, query-only ArcGIS views whose fields are checked against an exact allowlist. Anything unexpected fails closed. Production never falls back to demo data.
 
-Scientific contract (schema 0.2.0, October 2026 supervisor directive): no numeric measurement is required, including water temperature. Weather conditions, water color and flow condition are required before final submission and each allows Unknown. Builds on the 0.1.0 contract keep their original rules until they are retired. See [`config/collection_protocol.json`](config/collection_protocol.json) and the [scientific schema reconciliation](docs/SCIENTIFIC_SCHEMA_RECONCILIATION_2026-10-15.md).
+Scientific contract: new submissions use schema 0.3.0 (supervisor email, 2026-10-20). It replaces the weather and flow choices and Water Color with Water Clarity, adds Precipitation and optional air temperature, riparian buffer and organization, and keeps every numeric measurement optional. Visual observations are required before final submission and each allows Unknown. Revisions on the 0.1.0 and 0.2.0 contracts keep their original rules until they are retired. See [`firebase/firestore.rules`](firebase/firestore.rules), [`config/collection_protocol.json`](config/collection_protocol.json) and the [scientific schema reconciliation](docs/SCIENTIFIC_SCHEMA_RECONCILIATION_2026-10-15.md).
 
-## Current status
+## Current Status
 
-Evidence classes: **VERIFIED_THIS_SESSION** means run on 2026-11-28 against commit `6d353f0` in a Linux container. **LIVE_VERIFIED** means read from the live service on 2026-11-28. **HISTORICALLY_TESTED** means recorded in a dated repository document. **SOURCE_PRESENT** means the code exists but was not exercised here. **HUMAN_GATE** means it waits on a person's decision or action. **UNKNOWN** means not established.
+Checked 2026-11-28 against `main`. **LIVE_VERIFIED** means read from the live service that day; **HUMAN_GATE** means it waits on a person; **SOURCE_PRESENT** means the code exists but was not exercised for this table. Older evidence is in the [metrics ledger](docs/PROJECT_METRICS.md) and [release gates](project-control/RELEASE_GATES.md).
 
 | Surface | State | Evidence |
 | --- | --- | --- |
-| iPhone app | Version 1.0.0 (17) is in TestFlight internal testing, built from tag [`ios-1.0.0-b17`](https://github.com/UnbrokenMango21/watershed-water-quality-dashboard/tree/ios-1.0.0-b17) (2026-09-28). That build predates schema 0.2.0. The iOS source has nine later commits, including the 0.2.0 site observations and lab entry; it still carries build number 17 and has no later release tag. Not in the App Store. | HISTORICALLY_TESTED ([metrics ledger](docs/PROJECT_METRICS.md)) |
-| iPhone acceptance | A recorded physical-device run of collect, review, correct and approve on live test accounts. | HUMAN_GATE |
-| Android app | Kotlin and Jetpack Compose source, version 1.0.0. Not distributed: no Google Play listing and no download. | SOURCE_PRESENT |
-| Firebase backend | Security rules, indexes and Cloud Functions (validation trigger, profile and access callables, gated publisher). Rules and the validation function were deployed to the development project in September 2026. | SOURCE_PRESENT, HISTORICALLY_TESTED ([release gates](project-control/RELEASE_GATES.md)) |
-| Contract and publication tests | `test:contracts`: 80 tests, 77 pass and 3 are skipped because they need the Firebase emulators. `test:publication`: 19 of 19 pass. Provisioning privacy unittest: 2 of 2 pass. | VERIFIED_THIS_SESSION |
-| Emulator suites | Firestore and Storage rules, validation, review, trigger and profile suites. Not run here because they need Java and the Firebase emulators. | HISTORICALLY_TESTED |
-| QC Console (`web/`) | Typecheck and production build pass. Deployed to development for authorized reviewers in September 2026. A real reviewer's sign-in and decision are still to be recorded. | VERIFIED_THIS_SESSION (build), HISTORICALLY_TESTED (deploy), HUMAN_GATE (reviewer) |
-| Public website (`public-dashboard/`) | 12 of 12 adapter tests, typecheck and production build pass, producing the seven pages below. The flagship pages on this branch are a draft awaiting visual review and are not deployed. | VERIFIED_THIS_SESSION (build), HUMAN_GATE (visual review, deploy) |
-| Development dashboard | The [development deployment](https://public-dashboard-dev--central-pa-watershed-dev.us-central1.hosted.app/) answered HTTP 200 on 2026-11-28. Which commit it serves was not checked. | LIVE_VERIFIED (reachable), UNKNOWN (version) |
-| ArcGIS public views | Four anonymous views (sites, observations, measurements, latest conditions) each returned a count of 0 on 2026-11-28. | LIVE_VERIFIED |
-| Publisher | `ENABLE_ARCGIS_PUBLICATION_FUNCTION` defaults to off. Activation needs an item-scoped ArcGIS credential and owner approval. | SOURCE_PRESENT, HUMAN_GATE |
-| First publication | Needs a provenance-cleared, non-test observation and an authorized human scientific decision. | HUMAN_GATE |
+| Website and dashboard | [watershedwatch.app](https://watershedwatch.app) on Firebase App Hosting (Node 24), with security headers and a content security policy | LIVE_VERIFIED |
+| QC Console | [review.watershedwatch.app](https://review.watershedwatch.app), team sign-in only | LIVE_VERIFIED |
+| iPhone app | 1.0.0 (19) in TestFlight testing, export compliance complete. Not in the App Store. | LIVE_VERIFIED (App Store Connect) |
+| Android app | 1.0.0 (10000) on the Google Play internal testing track. Not publicly listed. | LIVE_VERIFIED (Play Console) |
+| Firebase backend | Firestore rules for schemas 0.1.0 to 0.3.0, Cloud Functions on Node 24 (validation, profile and access callables, account deletion, gated publisher) | LIVE_VERIFIED (deploy) |
+| ArcGIS public views | Four anonymous views, each with 0 records | LIVE_VERIFIED |
+| Publisher | Off by default. Activation needs an item-scoped ArcGIS credential and owner approval. | HUMAN_GATE |
+| First publication | Needs a provenance-cleared, non-test observation and an authorized human scientific decision | HUMAN_GATE |
+| Site catalog | Synthetic test sites are inactive, so the apps show no sites until real monitoring sites are imported from the supervisor's catalog | HUMAN_GATE |
 
 Nothing here is a scientific result yet.
 
@@ -59,12 +62,14 @@ The public site is the Next.js app in `public-dashboard/`. Structure, components
 
 | Route | Purpose |
 | --- | --- |
-| `/` | What Watershed Watch is, the four steps from stream to map, a live line saying what the public record holds, and field photographs |
+| `/` | Research-led introduction, the dashboard, why stream health matters, a gallery preview and links for the field team |
+| `/research` | The WaQuM Lab's research themes, current projects and selected publications, with attribution |
+| `/gallery` | Field photographs with captions and a full-screen viewer |
 | `/dashboard` | The interactive ArcGIS map, site list, site detail and time series, reading only the public views |
-| `/how-it-works` | The path from the phone app through checks, human review and separate publication, and what stays private |
-| `/about` | Who it is for, what it is not, where the map data comes from and current status |
+| `/how-it-works` | Collect, review, publish and explore as a visual sequence, with methodology details and what stays private |
+| `/about` | Who it is for, what it is not, where the map data comes from, status and acknowledgments |
 | `/get-the-app` | Distribution status for iPhone and Android, from `public-dashboard/lib/site/distribution.ts` |
-| `/privacy` | What the website, dashboard and field app collect, and what gets published |
+| `/privacy` | What the website, dashboard and field app collect, account deletion, and what gets published |
 | `/accessibility` | How the site is built for accessibility, the map's limits and testing so far |
 
 ## Screens
@@ -98,7 +103,7 @@ Neither image is a published reading. Image sources are listed in [image provena
 
 ## Run the checks
 
-Requirements: Node 22. Java 21 or newer for the Firebase emulators. macOS with Xcode for iOS. The Android SDK for Android.
+Requirements: Node 24. Java 21 or newer for the Firebase emulators. macOS with Xcode for iOS. The Android SDK for Android.
 
 ```bash
 npm ci                           # root tools and the Firebase emulator suite
@@ -130,11 +135,14 @@ bash scripts/dev.sh ios-ui       # iOS UI workflow against local emulators
 - [Release gates](project-control/RELEASE_GATES.md) and [roadmap](docs/ROADMAP.md)
 - [Supervisor question register](docs/SUPERVISOR_QUESTIONS.md)
 - [Repository audit, 2026-11-28](docs/REPO_AUDIT_2026-11-28.md)
+- [Engineering ledger](docs/ENGINEERING_LEDGER.md) for current ownership between agents
 
 ## Stack
 
-SwiftUI and SwiftData. Kotlin and Jetpack Compose. Firebase Authentication, Firestore, Cloud Functions (Node 22) and App Hosting. Next.js and React. ArcGIS Maps SDK for JavaScript, Calcite and ArcGIS Online hosted feature services. GitHub Actions and CodeQL.
+SwiftUI and SwiftData. Kotlin and Jetpack Compose. Firebase Authentication, Firestore, Cloud Functions (Node 24) and App Hosting. Next.js and React. ArcGIS Maps SDK for JavaScript, Calcite and ArcGIS Online hosted feature services. GitHub Actions and CodeQL.
 
-## License
+## Credits and License
 
-[MIT](LICENSE)
+Designed and built by Parth Chougule, undergraduate researcher in the WaQuM Lab, with guidance from Dr. Femeena Pandara Valappil. Field photographs come from the lab's field work. This repository is not an official Penn State or WaQuM Lab publication.
+
+Code is released under the [MIT License](LICENSE).
