@@ -25,4 +25,4 @@ Group related implementation/polish into meaningful batches. Use the smallest re
 
 ## Android field release · 2026-11-28
 
-Codex owns Android field collection and candidate verification in the linked `Android Field Release` worktree on `codex/android-field-release-2026-11-28`, from GitHub main `6c1ec500a77273f245de8500ee8a8e8ff048eb19`. Claude owns shared site activation, Firebase, identity, media moderation, iOS and publication. Native photos stay disabled pending those gates. Preserve existing catalog and observation history. No shared deployment or main merge from this lane.
+Codex owns Android field collection and candidate verification in the linked `~/.codex/worktrees/android-field-release/Engineering` worktree on `codex/android-field-release-2026-11-28`, from GitHub main `6c1ec500a77273f245de8500ee8a8e8ff048eb19`. Claude owns shared site activation, Firebase, identity, media moderation, iOS and publication. Native photos stay disabled pending those gates. Preserve existing catalog and observation history. No shared deployment or main merge from this lane.
