@@ -93,6 +93,7 @@ export function DashboardShell({ embedded = false }: { embedded?: boolean } = {}
   const [autoSelected, setAutoSelected] = useState(false);
   useEffect(() => {
     if (autoSelected || selectedSiteId || loadingSites) return;
+    if (new URLSearchParams(window.location.search).get("site") === "none") { setAutoSelected(true); return; }
     const newest = Object.values(conditions)
       .flatMap((condition) => (condition ? [condition] : []))
       .sort((a, b) => String(b.observedAt).localeCompare(String(a.observedAt)))[0];
