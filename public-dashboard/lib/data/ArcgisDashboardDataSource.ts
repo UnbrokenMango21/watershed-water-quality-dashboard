@@ -131,8 +131,15 @@ export class ArcgisDashboardDataSource implements DashboardDataSource {
     const size = Math.max(1, Math.min(meta.maxRecordCount ?? 500, 500));
     const fields = allowed[dataset].filter((name) => meta.fields.some((f) => f.name === name));
     const rows: Attributes[] = [];
-    for (let offset = 0; offset < objectIds.length; offset += size) {
-      const batch = objectIds.slice(offset, offset + size);
+    // ArcGIS Online returns 404 for GET query URLs much over ~2,000 characters, so a page also stops
+    // before its encoded id list grows past 1,200 characters.
+    const batches: number[][] = [];
+    for (const id of objectIds) {
+      const last = batches[batches.length - 1];
+      if (last && last.length < size && (last.join("%2C").length + String(id).length + 3) <= 1200) last.push(id);
+      else batches.push([id]);
+    }
+    for (const batch of batches) {
       const page = await this.json<Reply>(url, { objectIds: batch.join(","), outFields: [meta.objectIdField, ...fields].join(","), returnGeometry: "false" });
       if (page.exceededTransferLimit || !Array.isArray(page.features) || page.features.length !== batch.length ||
           new Set(page.features.map((f) => f.attributes[meta.objectIdField])).size !== batch.length ||
