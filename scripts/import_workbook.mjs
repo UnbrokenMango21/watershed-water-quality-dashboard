@@ -134,9 +134,13 @@ if (writing || importerEmail) {
   }
 }
 
+// Workbook rows were collected by the lab's field team, not by the person running the import, so
+// they are attributed to the import itself. This keeps the collector/reviewer separation honest:
+// the importer can review rows they did not collect, but never their own field submissions.
+const collectorId = opt('--collector-id') ?? 'import:supervisor-workbook';
 const now = new Date();
 const plan = buildImportPlan({
-  rows, sheetName: sheet, fileName: basename(file), fileSha256, sites, belowDetection, importerUid, now,
+  rows, sheetName: sheet, fileName: basename(file), fileSha256, sites, belowDetection, importerUid: collectorId, now,
   basis: { nitrate: opt('--nitrate-basis'), phosphate: opt('--phosphate-basis') },
 });
 
@@ -176,9 +180,18 @@ const { runValidationForSubmission } = await import('../validation/orchestrator.
 const batchId = `wb-${fileSha256.slice(0, 16)}`;
 await db.collection('importBatches').doc(batchId).set(toFs({
   batch_id: batchId, kind: 'SUPERVISOR_WORKBOOK', file_name: basename(file), file_sha256: fileSha256, sheet,
-  importer_user_id: importerUid, created_at: now, rows: plan.summary.rows, records: plan.records.length,
+  importer_user_id: importerUid, collector_attribution: collectorId, created_at: now, rows: plan.summary.rows, records: plan.records.length,
   schema_version: '0.2.0',
 }), { merge: true });
+
+if (flag('--replace-batch')) {
+  // Removes this batch's earlier copies only while nobody has reviewed them yet.
+  const old = await db.collection('submissions').where('import_batch_id', '==', batchId).get();
+  const reviewed = old.docs.filter((d) => d.get('status') !== 'PENDING_REVIEW');
+  if (reviewed.length) { console.error(`Refusing: ${reviewed.length} records in this batch were already reviewed.`); process.exit(1); }
+  for (const d of old.docs) await db.recursiveDelete(d.ref);
+  console.log(`Removed ${old.size} unreviewed records from the earlier run of this batch.`);
+}
 
 let created = 0; let skipped = 0;
 for (const r of plan.records) {
