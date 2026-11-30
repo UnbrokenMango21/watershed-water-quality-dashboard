@@ -47,9 +47,15 @@ export function queueCalendarDay(value) {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 function matchesControlled(value, filter) { return !filter || (filter === UNKNOWN_FILTER ? value == null : value === filter); }
+// Test fixtures live on retired TEST-/SYN- sites. They stay on record but are hidden from the
+// working queue unless a reviewer asks to see them.
+export function isTestSiteRow(row) {
+  return /^(TEST|SYN)(?:[-_]|$)/i.test(row.site?.site_code ?? '') || /^site-(test|synthetic)/i.test(row.submission?.site_id ?? '');
+}
 export function filterQueueRows(rows, filters) {
   const query = filters.query?.trim().toLowerCase() ?? '';
   return rows.filter(row => {
+    if (!filters.includeTest && isTestSiteRow(row)) return false;
     if (query && ![queueSiteName(row), row.site?.site_code, row.site?.county, queueWatershed(row), queueStream(row),
       queueCollectorName(row), row.currentRevision?.data_collected_by, row.currentRevision?.test_type,
       row.submission.submission_id, row.submission.collector_user_id, row.submission.site_id, row.submission.status,
