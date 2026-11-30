@@ -460,3 +460,13 @@ html[data-menu-open] { overflow: hidden; }
 /* Keep page photos from dominating the screen */
 .ww-photo-wide .ww-pic, .ww-about-photo { max-height: min(44vh, 440px); overflow: hidden; border-radius: var(--pww-radius-lg); }
 .ww-about-photo img { width: 100%; height: min(44vh, 440px); object-fit: cover; }
+
+/* Live latest readings on the home page */
+.ww-live { margin: 32px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.ww-live-card { padding: 18px 18px 16px; border: 1px solid var(--pww-line); border-radius: var(--pww-radius-md); background: var(--pww-surface-raised, #fff); }
+.ww-live-site { font-weight: 600; color: var(--pww-ink); }
+.ww-live-date { margin-top: 2px !important; color: var(--pww-ink-muted); font-size: 13px; }
+.ww-live dl { margin: 14px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.ww-live dt { color: var(--pww-ink-muted); font-size: 12px; }
+.ww-live dd { margin: 2px 0 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--pww-ink); }
+.ww-live dd span { font-size: 12px; font-weight: 500; color: var(--pww-ink-muted); }

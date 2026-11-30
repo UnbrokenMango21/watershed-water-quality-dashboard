@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { DashboardLink } from "@/components/site/DashboardLink";
 import { Photo } from "@/components/site/Photo";
-import { PublicRecordLine } from "@/components/site/PublicRecordLine";
+import { LiveStreams } from "@/components/site/LiveStreams";
 import { SitePage } from "@/components/site/SitePage";
 import { fieldPhotos, galleryPreview } from "@/lib/site/photos";
 
@@ -27,10 +27,10 @@ export default function HomePage() {
           <div>
             <h2 id="product-title">See What We’ve Measured</h2>
             <p className="ww-section-lead">Temperature, oxygen, nutrients and flow at each site we visit, checked by a researcher before it appears.</p>
-            <PublicRecordLine />
           </div>
           <DashboardLink className="ww-button ww-button-large">Open the Dashboard</DashboardLink>
         </header>
+        <LiveStreams />
       </section>
 
       <section className="ww-feature" aria-labelledby="why-title">

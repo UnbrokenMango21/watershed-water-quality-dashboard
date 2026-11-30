@@ -53,7 +53,10 @@ export function formatDateTime(iso: string) {
 }
 
 export function formatShortDate(iso: string) {
-  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" }).format(new Date(iso));
+  // Readings from an earlier year always carry their year, so "Sep 5" is never mistaken for this fall.
+  const date = new Date(iso);
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }), timeZone: "America/New_York" }).format(date);
 }
 
 export function rangeStart(range: RangeName, timestamps: string[]) {
