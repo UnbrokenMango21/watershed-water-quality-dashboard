@@ -21,7 +21,7 @@ const NO_WATERSHED = "__none__";
 
 /** The public dashboard. `embedded` hides its own brand and links when it sits under the site header. */
 export function DashboardShell({ embedded = false }: { embedded?: boolean } = {}) {
-  const [activeRange, setActiveRange] = useState<RangeName>("90D");
+  const [activeRange, setActiveRange] = useState<RangeName>("All");
   const [activeParameter, setActiveParameter] = useState<DashboardParameter>("waterTemperature");
   const [sites, setSites] = useState<DashboardSite[]>([]);
   const [conditions, setConditions] = useState<Record<string, LatestSiteCondition | null>>({});
