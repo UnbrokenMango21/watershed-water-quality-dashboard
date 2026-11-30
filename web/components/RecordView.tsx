@@ -616,7 +616,8 @@ export default function RecordView({ detail, user }: { detail: SubmissionDetail;
 
         <Panel title="Site &amp; collection" icon="mapPin">
           <dl className="kv">
-            <KV label="Site">{formatText(site?.site_name_display ?? submission.site_id)}</KV>
+            <KV label="Site (reviewers only)">{formatText(site?.site_name_display ?? submission.site_id)}</KV>
+            <KV label="Public name">{formatText(site?.site_name_public ?? (site?.site_code ? `Sampling Site ${site.site_code}` : null))}</KV>
             <KV label="Site code">{formatText(site?.site_code)}</KV>
             <KV label="County">{formatText(site?.county)}</KV>
             <KV label="Watershed">{formatText(site?.watershed_name)}</KV>

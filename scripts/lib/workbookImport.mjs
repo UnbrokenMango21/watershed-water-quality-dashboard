@@ -139,6 +139,12 @@ export function stableId(...parts) {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
+export function haversineMeters(lat1, lon1, lat2, lon2) {
+  const r = 6371008.8; const rad = Math.PI / 180;
+  const a = Math.sin(((lat2 - lat1) * rad) / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lon2 - lon1) * rad) / 2) ** 2;
+  return 2 * r * Math.asin(Math.sqrt(a));
+}
+
 function siteKey(value) {
   return String(value ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
@@ -180,10 +186,22 @@ export function buildImportPlan({ rows, sheetName = 'Sheet1', fileName, fileSha2
     else {
       const names = new Set([site.workbook_name, ...(site.workbook_aliases ?? [])].map(siteKey));
       if (!names.has(siteKey(get.site_name))) rowErrors.push(`Site name "${get.site_name}" does not match catalog site ${wbSite}. Confirm it as an alias before importing.`);
-      for (const [k, catalogKey] of [['latitude', 'latitude'], ['longitude', 'longitude']]) {
-        const v = parseCell(get[k]);
-        if (v.state === 'value' && Math.abs(v.value - site[catalogKey]) > 0.0005) rowErrors.push(`${k} ${v.value} differs from the catalog (${site[catalogKey]}).`);
-      }
+    }
+    // Row coordinates (decimal degrees) become the reading's location. They must sit within four
+    // site tolerances of the catalog site, or the row belongs to a different or new site.
+    const latCell = parseCell(get.latitude);
+    const lonCell = parseCell(get.longitude);
+    let point = null;
+    if (latCell.state === 'value' && lonCell.state === 'value') {
+      const [lat, lon] = [latCell.value, lonCell.value];
+      if (lat < -90 || lat > 90 || lon < -180 || lon > 180) rowErrors.push(`Coordinates ${lat}, ${lon} are not valid decimal degrees.`);
+      else if (lat > 39 && lat < 43 && lon > 0) rowErrors.push(`Longitude ${lon} is positive; Pennsylvania longitudes are negative (west).`);
+      else point = { lat, lon };
+    } else if (latCell.state === 'invalid' || lonCell.state === 'invalid') rowErrors.push('Latitude/longitude must be decimal degrees.');
+    if (site && point) {
+      const distance = haversineMeters(point.lat, point.lon, site.latitude, site.longitude);
+      const tolerance = site.site_tolerance_m ?? 30;
+      if (distance > 4 * tolerance) rowErrors.push(`Coordinates are ${Math.round(distance)} m from catalog site ${wbSite}; propose a new site or correct the row.`);
     }
 
     const dateCell = parseCell(get.date);
@@ -259,7 +277,7 @@ export function buildImportPlan({ rows, sheetName = 'Sheet1', fileName, fileSha2
       weatherRaw ? `Workbook weather: ${weatherRaw}.` : null,
       air.state === 'value' ? `Workbook air temperature: ${air.value} °F.` : null,
       bdlNotes.length ? `Below detection limit: ${bdlNotes.join(', ')}.` : null,
-      `Time of day not recorded. No GPS fix: location is the catalog site position, uncertainty set to the site tolerance (${site.site_tolerance_m ?? 30} m).`,
+      point ? `Time of day not recorded. Location from the workbook latitude/longitude; no device accuracy recorded, uncertainty set to the site tolerance (${site.site_tolerance_m ?? 30} m).` : `Time of day not recorded. No coordinates in the row: location is the catalog site position, uncertainty set to the site tolerance (${site.site_tolerance_m ?? 30} m).`,
     ].filter(Boolean);
     const tempC = water.state === 'value' ? water.value : null;
     if (!measurements.length && tempC == null && !bdlNotes.length) {
@@ -300,8 +318,8 @@ export function buildImportPlan({ rows, sheetName = 'Sheet1', fileName, fileSha2
         collected_at: collectedAt,
         time_known: false,
         time_imputed: true,
-        latitude: site.latitude,
-        longitude: site.longitude,
+        latitude: point?.lat ?? site.latitude,
+        longitude: point?.lon ?? site.longitude,
         // No GPS fix exists for workbook rows. The reading was taken at the catalog site, so the
         // stated uncertainty is the site tolerance, not an invented device accuracy.
         gps_accuracy_m: site.site_tolerance_m ?? 30,

@@ -32,6 +32,15 @@ test('blocks the whole import on an unknown site, a mismatched name or an unknow
   assert.equal(plan.records.length, 0);
 });
 
+test('uses row coordinates and rejects ones far from the site', () => {
+  const ok = buildImportPlan({ ...base, rows: [header, [9, 'Fixture Run', 'approved', 40.8001, -77.9001, new Date('2025-03-11'), 'Sunny', 59, 10, 7, 1, 1]] });
+  assert.equal(ok.records[0].revision.latitude, 40.8001);
+  const far = buildImportPlan({ ...base, rows: [header, [9, 'Fixture Run', 'approved', 40.81, -77.9, new Date('2025-03-11'), 'Sunny', 59, 10, 7, 1, 1]] });
+  assert.match(far.errors[0], /m from catalog site/);
+  const east = buildImportPlan({ ...base, rows: [header, [9, 'Fixture Run', 'approved', 40.8, 77.9, new Date('2025-03-11'), 'Sunny', 59, 10, 7, 1, 1]] });
+  assert.match(east.errors[0], /positive/);
+});
+
 test('refuses to guess the nitrate and phosphate basis', () => {
   const plan = buildImportPlan({ ...base, basis: {}, rows: [header] });
   assert.match(plan.errors[0], /basis/);
