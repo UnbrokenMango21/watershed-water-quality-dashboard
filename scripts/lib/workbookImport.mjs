@@ -254,8 +254,12 @@ export function buildImportPlan({ rows, sheetName = 'Sheet1', fileName, fileSha2
         entered_unit_code: entered,
         method_name: lab ? 'Penn State laboratory analysis (supervisor workbook)' : 'Field meter (supervisor workbook)',
         instrument_name: null,
-        qualifier: spec.basisDependent ? (entered === 'mg-no3-l' ? 'AS_NO3' : entered === 'mg-po4-l' ? 'AS_PO4' : entered === 'mg-n-l' ? 'AS_N' : 'AS_P') : null,
-        notes: lab ? 'Analysis date not recorded in the workbook; collection date used.' : null,
+        // The reporting basis lives in entered_unit_code (e.g. mg-no3-l) with the canonical value as N/P.
+        // A qualifier would mark the value as needing interpretation and block publication.
+        qualifier: null,
+        notes: lab
+          ? `Analysis date not recorded in the workbook; collection date used.${spec.basisDependent ? ` Workbook value reported as ${entered === 'mg-no3-l' ? 'NO3' : entered === 'mg-po4-l' ? 'PO4' : entered === 'mg-n-l' ? 'N' : 'P'}; stored as ${spec.unit}.` : ''}`
+          : null,
         analysis_stage: lab ? 'LAB' : null,
         analyzed_at: lab && date ? calendarDateNoon(date) : null,
         field_exception_reason: null,
