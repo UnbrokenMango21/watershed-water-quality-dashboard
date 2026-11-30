@@ -71,6 +71,11 @@ async function readRows(path, sheetName) {
 async function readBelowDetection(path, sites) {
   const map = new Map();
   if (!path) return map;
+  if (path.endsWith('.json')) {
+    // {"site-id|yyyy-mm-dd": ["PARAMETER_CODE", ...]} exported from the per-site sheets.
+    for (const [k, v] of Object.entries(JSON.parse(readFileSync(path, 'utf8')))) map.set(k, new Set(v));
+    return map;
+  }
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(path);
   for (const site of sites) {
