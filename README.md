@@ -51,7 +51,7 @@ Checked 2026-11-30. **LIVE_VERIFIED** means read from the live service that day;
 | Site catalog | Five monitoring sites from the supervisor's catalog are active in both apps. Public names are neutral; private site names stay reviewer-only. Synthetic test sites are inactive. | LIVE_VERIFIED |
 | Lab records | 103 field visits (Feb to Sep 2025, 874 measurements) imported from the supervisor's workbook under schema 0.2.0 and validated on the server | LIVE_VERIFIED |
 | Publisher | Deployed with an ArcGIS OAuth app credential scoped to the authoritative layer; token check passed | LIVE_VERIFIED (deploy) |
-| First publication | Approval of the imported records by an authorized reviewer, then publication to the public views | In progress |
+| First publication | All 103 imported records approved by an authorized reviewer and published to the public views on 2026-11-30 | LIVE_VERIFIED |
 
 ## Public website
 
