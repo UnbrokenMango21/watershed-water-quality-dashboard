@@ -103,6 +103,7 @@ export default function QueueRail({ selectedId }: { selectedId: string | null })
           <button type="button" className="chip-toggle" aria-pressed={filters.attention.includes('attention')} onClick={() => toggleAttention('attention')}><Icon name="alert" size={12} />Needs attention</button>
           <button type="button" className="chip-toggle" aria-pressed={filters.attention.includes('alerts')} onClick={() => toggleAttention('alerts')}><Icon name="droplet" size={12} />Environmental</button>
           <button type="button" className="chip-toggle" aria-pressed={filters.attention.includes('clean')} onClick={() => toggleAttention('clean')}><Icon name="checkCircle" size={12} />No flags</button>
+          <button type="button" className="chip-toggle" aria-pressed={Boolean(filters.includeTest)} onClick={() => update('includeTest', !filters.includeTest)}>Test records</button>
         </div>
       </div>
       <div className="rail-list" aria-busy={loading || loadingMore}>

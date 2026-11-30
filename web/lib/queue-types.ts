@@ -37,4 +37,6 @@ export interface QueueFilters {
   dateFrom: string;
   dateTo: string;
   attention: QueueAttention[];
+  /** Show records on retired TEST-/SYN- sites; hidden by default. */
+  includeTest?: boolean;
 }

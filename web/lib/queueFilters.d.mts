@@ -13,6 +13,7 @@ export function queueCollectedAt(row: QueueRow): unknown;
 export function queueSubmittedAt(row: QueueRow): unknown;
 export function queueCounts(row: QueueRow): { errors: number; warnings: number; alerts: number };
 export function queueCalendarDay(value: unknown): string | null;
+export function isTestSiteRow(row: QueueRow): boolean;
 export function filterQueueRows<T extends QueueRow>(rows: T[], filters: QueueFilters): T[];
 export function sortQueueRows<T extends QueueRow>(rows: T[], sort?: QueueSort): T[];
 export function mergeQueueRows<T extends QueueRow>(existing: T[], incoming: T[]): T[];
