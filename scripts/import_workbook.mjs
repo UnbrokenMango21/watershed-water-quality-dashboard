@@ -167,6 +167,8 @@ if (applySites) {
       site_name_public: s.site_name_public, county: s.county, watershed_name: s.watershed_name,
       latitude: s.latitude, longitude: s.longitude, location: new GeoPoint(s.latitude, s.longitude),
       site_tolerance_m: s.site_tolerance_m ?? 30, active: true, source: 'SUPERVISOR_WORKBOOK',
+      // Release clearance for public coordinates and neutral public names, decided per site in the private file.
+      publication_approved: s.publication_approved === true,
       updated_at: Timestamp.fromDate(now),
     };
     await db.collection('siteCatalog').doc(s.site_id).set(doc, { merge: true });
@@ -187,8 +189,8 @@ await db.collection('importBatches').doc(batchId).set(toFs({
 if (flag('--replace-batch')) {
   // Removes this batch's earlier copies only while nobody has reviewed them yet.
   const old = await db.collection('submissions').where('import_batch_id', '==', batchId).get();
-  const reviewed = old.docs.filter((d) => d.get('status') !== 'PENDING_REVIEW');
-  if (reviewed.length) { console.error(`Refusing: ${reviewed.length} records in this batch were already reviewed.`); process.exit(1); }
+  const reviewed = old.docs.filter((d) => !['PENDING_REVIEW', 'PUBLISH_FAILED'].includes(d.get('status')));
+  if (reviewed.length) { console.error(`Refusing: ${reviewed.length} records in this batch are approved or published.`); process.exit(1); }
   for (const d of old.docs) await db.recursiveDelete(d.ref);
   console.log(`Removed ${old.size} unreviewed records from the earlier run of this batch.`);
 }

@@ -470,3 +470,20 @@ html[data-menu-open] { overflow: hidden; }
 .ww-live dt { color: var(--pww-ink-muted); font-size: 12px; }
 .ww-live dd { margin: 2px 0 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--pww-ink); }
 .ww-live dd span { font-size: 12px; font-weight: 500; color: var(--pww-ink-muted); }
+
+/* Home intro: text beside a framed photo, not a full-bleed hero */
+.ww-intro-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr); align-items: center; gap: clamp(32px, 5vw, 80px); padding-block: clamp(48px, 7vw, 96px) clamp(32px, 4vw, 56px); }
+.ww-site:not(.ww-app-frame) .ww-intro-split h1 { font-size: clamp(40px, 4.6vw, 64px); line-height: 1.02; letter-spacing: -0.035em; font-weight: 650; max-width: 10em; }
+.ww-intro-kicker { margin-bottom: 18px !important; color: var(--pww-primary); font-size: 15px; font-weight: 600; }
+.ww-intro-lead { max-width: 30em; margin-top: 22px !important; color: var(--pww-ink-muted); font-size: clamp(17px, 1.35vw, 20px); line-height: 1.55; }
+.ww-intro-split .ww-actions { margin-top: 32px; align-items: center; }
+.ww-intro-photo { margin: 0; }
+.ww-intro-photo .ww-pic { width: 100%; aspect-ratio: 4 / 3.4; border-radius: var(--pww-radius-lg); }
+.ww-intro-photo img { height: 100%; }
+.ww-intro-photo figcaption { margin-top: 10px; color: var(--pww-ink-muted); font-size: 13px; }
+@media (max-width: 860px) { .ww-intro-split { grid-template-columns: minmax(0, 1fr); } .ww-intro-photo { order: -1; } }
+
+/* The land feature becomes a framed card instead of a full-bleed band */
+.ww-feature { max-width: calc(var(--ww-max) + var(--ww-gutter) * 2); margin: 0 auto; width: calc(100% - var(--ww-gutter) * 2); border-radius: var(--pww-radius-lg); min-height: min(50svh, 480px) !important; }
+.ww-feature { max-width: var(--ww-max); }
+.ww-feature .ww-feature-shade { background: linear-gradient(90deg, rgb(15 26 23 / 86%) 0%, rgb(15 26 23 / 62%) 45%, rgb(15 26 23 / 10%) 80%), linear-gradient(0deg, rgb(15 26 23 / 50%) 0%, rgb(15 26 23 / 0%) 50%); }

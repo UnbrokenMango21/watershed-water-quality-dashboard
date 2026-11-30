@@ -7,19 +7,21 @@ import { fieldPhotos, galleryPreview } from "@/lib/site/photos";
 
 export default function HomePage() {
   return (
-    <SitePage overlayHeader>
-      <section className="ww-hero" aria-labelledby="hero-title">
-        <Photo id="sampling-upstream" sizes="100vw" priority className="ww-hero-photo" />
-        <div className="ww-hero-shade" aria-hidden="true" />
-        <div className="ww-wrap ww-hero-copy">
+    <SitePage>
+      <section className="ww-wrap ww-intro-split" aria-labelledby="hero-title">
+        <div className="ww-intro-copy">
+          <p className="ww-intro-kicker">Penn State watershed research</p>
           <h1 id="hero-title">Understanding Our Waterways</h1>
-          <p className="ww-hero-lead">How healthy are the streams of Central Pennsylvania? We wade in through the seasons to measure them, and share what we find.</p>
+          <p className="ww-intro-lead">How healthy are the streams of Central Pennsylvania? We wade in through the seasons to measure them, and share what we find.</p>
           <div className="ww-actions">
-            <DashboardLink className="ww-button ww-button-large ww-button-light">Explore the Dashboard</DashboardLink>
-            <Link href="/research" className="ww-button ww-button-large ww-button-ghost">About the Research</Link>
+            <DashboardLink className="ww-button ww-button-large">Explore the Dashboard</DashboardLink>
+            <Link href="/research" className="ww-text-link">About the research</Link>
           </div>
         </div>
-        <p className="ww-hero-credit">Collecting a water sample in late winter.</p>
+        <figure className="ww-intro-photo">
+          <Photo id="sampling-upstream" sizes="(min-width: 960px) 44vw, 100vw" priority />
+          <figcaption>Collecting a water sample in late winter.</figcaption>
+        </figure>
       </section>
 
       <section className="ww-wrap ww-section ww-product" aria-labelledby="product-title">
