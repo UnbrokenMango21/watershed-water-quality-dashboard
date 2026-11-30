@@ -259,7 +259,7 @@ export function buildImportPlan({ rows, sheetName = 'Sheet1', fileName, fileSha2
       weatherRaw ? `Workbook weather: ${weatherRaw}.` : null,
       air.state === 'value' ? `Workbook air temperature: ${air.value} °F.` : null,
       bdlNotes.length ? `Below detection limit: ${bdlNotes.join(', ')}.` : null,
-      'Time of day not recorded. Location is the catalog site position.',
+      `Time of day not recorded. No GPS fix: location is the catalog site position, uncertainty set to the site tolerance (${site.site_tolerance_m ?? 30} m).`,
     ].filter(Boolean);
     const tempC = water.state === 'value' ? water.value : null;
     if (!measurements.length && tempC == null && !bdlNotes.length) {
@@ -302,7 +302,9 @@ export function buildImportPlan({ rows, sheetName = 'Sheet1', fileName, fileSha2
         time_imputed: true,
         latitude: site.latitude,
         longitude: site.longitude,
-        gps_accuracy_m: null,
+        // No GPS fix exists for workbook rows. The reading was taken at the catalog site, so the
+        // stated uncertainty is the site tolerance, not an invented device accuracy.
+        gps_accuracy_m: site.site_tolerance_m ?? 30,
         site_distance_m: 0,
         weather_condition: weather,
         water_color: 'Unknown',
