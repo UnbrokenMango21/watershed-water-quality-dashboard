@@ -25,11 +25,21 @@ export default function QueueRail({ selectedId }: { selectedId: string | null })
   const [sort, setSort] = useState<QueueSort>('wait');
   const [filters, setFilters] = useState<QueueFilters>(initialFilters);
   const [dense, setDense] = useState(false);
+  const [bySite, setBySite] = useState(true);
   const [siteDraft, setSiteDraft] = useState(scope.siteId);
   const [collectorDraft, setCollectorDraft] = useState(scope.collectorUid);
   useEffect(() => { setSiteDraft(scope.siteId); setCollectorDraft(scope.collectorUid); }, [scope.siteId, scope.collectorUid]);
   const update = <K extends keyof QueueFilters>(key: K, value: QueueFilters[K]) => setFilters(current => ({ ...current, [key]: value }));
   const visible = useMemo(() => rows ? sortQueueRows(filterQueueRows(rows, filters), sort) : null, [rows, filters, sort]);
+  const groups = useMemo(() => {
+    if (!visible) return null;
+    const bySiteId = new Map<string, QueueRow[]>();
+    for (const row of visible) { const key = row.submission.site_id ?? ''; bySiteId.set(key, [...(bySiteId.get(key) ?? []), row]); }
+    const time = (row: QueueRow) => { const v = queueCollectedAt(row) as unknown; const d = v && typeof (v as { toDate?: () => Date }).toDate === 'function' ? (v as { toDate: () => Date }).toDate() : v ? new Date(v as string) : null; return d && !Number.isNaN(d.valueOf()) ? d.valueOf() : 0; };
+    return [...bySiteId.entries()].map(([siteId, list]) => ({ siteId, name: queueSiteName(list[0]), first: list[0], rows: [...list].sort((a, b) => time(a) - time(b)) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [visible]);
+  const grouped = scope.mode === 'history' && bySite && !scope.siteId;
   const watersheds = useMemo(() => queueFilterChoices(rows ?? [], queueWatershed), [rows]);
   const streams = useMemo(() => queueFilterChoices(rows ?? [], queueStream), [rows]);
   const siteChoices = useMemo(() => [...new Map((rows ?? []).map(row => [row.submission.site_id, queueSiteName(row)])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [rows]);
@@ -104,13 +114,42 @@ export default function QueueRail({ selectedId }: { selectedId: string | null })
           <button type="button" className="chip-toggle" aria-pressed={filters.attention.includes('alerts')} onClick={() => toggleAttention('alerts')}><Icon name="droplet" size={12} />Environmental</button>
           <button type="button" className="chip-toggle" aria-pressed={filters.attention.includes('clean')} onClick={() => toggleAttention('clean')}><Icon name="checkCircle" size={12} />No flags</button>
           <button type="button" className="chip-toggle" aria-pressed={Boolean(filters.includeTest)} onClick={() => update('includeTest', !filters.includeTest)}>Test records</button>
+          {scope.mode === 'history' && !scope.siteId ? <button type="button" className="chip-toggle" aria-pressed={bySite} onClick={() => setBySite(value => !value)}>Group by site</button> : null}
         </div>
       </div>
       <div className="rail-list" aria-busy={loading || loadingMore}>
         {error ? <div className="notice notice-error" role="alert"><Icon name="xCircle" size={16} /><span>{error}</span></div> : null}
         {rows === null && !error ? <p className="empty-inline" role="status">Loading submissions…</p> : null}
         {visible !== null && visible.length === 0 ? <div className="empty"><div><div className="empty-mark" style={{ margin: '0 auto 12px' }}><Icon name="inbox" size={20} /></div><strong>{filtered ? 'No matching loaded submissions' : scope.mode === 'history' ? 'No submissions in this history' : 'Queue is empty'}</strong><p>{filtered ? hasMore ? 'Clear filters or load more records to extend the search.' : 'Adjust the search or clear filters.' : scope.mode === 'history' ? 'Saved records appear after they synchronize with the archive.' : 'Submitted observations appear here after validation.'}</p></div></div> : null}
-        {visible?.map(row => {
+        {grouped ? groups?.map(group => {
+          const context = [group.first.site?.county ? `${group.first.site.county} County` : null, queueWatershed(group.first)].filter(Boolean).join(', ');
+          const firstDate = queueCollectedAt(group.rows[0]), lastDate = queueCollectedAt(group.rows[group.rows.length - 1]);
+          const open = group.rows.some(row => row.submission.submission_id === selectedId);
+          return <section className="site-group" key={group.siteId} data-open={open ? 'true' : undefined}>
+            <header className="site-group-head">
+              <span className="site-group-name">{group.name}</span>
+              <span className="site-group-sub">{context ? `${context} · ` : ''}{group.rows.length} visit{group.rows.length === 1 ? '' : 's'}{firstDate ? ` · ${formatEasternDate(firstDate)}${group.rows.length > 1 && lastDate ? ` to ${formatEasternDate(lastDate)}` : ''}` : ''}</span>
+            </header>
+            <ol className="visit-strip" aria-label={`Visits to ${group.name}`}>
+              {group.rows.map(row => {
+                const id = row.submission.submission_id;
+                const when = queueCollectedAt(row);
+                const counts = rowCounts(row);
+                const label = when ? formatEasternDate(when) : 'Undated';
+                return <li key={id}>
+                  <button type="button" className="visit-chip" data-status={row.submission.status} aria-current={id === selectedId}
+                    ref={node => { if (node && id === selectedId) node.scrollIntoView({ inline: 'center', block: 'nearest' }); }}
+                    title={`${label} · ${humanizeCode(row.submission.status)}`} onClick={() => router.push(`/review/${encodeURIComponent(id)}`)}>
+                    <span className="visit-date">{label.replace(/,? \d{4}$/, '')}</span>
+                    <span className="visit-year">{label.match(/\d{4}$/)?.[0] ?? ''}</span>
+                    <span className="visit-dot" aria-hidden="true" data-flag={counts.errors + counts.warnings > 0 ? 'warn' : undefined} />
+                  </button>
+                </li>;
+              })}
+            </ol>
+            <div className="queue-history-actions"><button type="button" onClick={() => history(group.siteId, '')}>Every visit in order</button></div>
+          </section>;
+        }) : visible?.map(row => {
           const id = row.submission.submission_id;
           const context = [row.site?.county ? `${row.site.county} County` : null, queueWatershed(row), queueStream(row)].filter(Boolean).join(', ');
           const verified = hasVerifiedCollectorProfile(row);

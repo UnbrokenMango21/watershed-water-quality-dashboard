@@ -83,6 +83,16 @@ async function fetchCollectorProfile(db: Firestore, uid: string): Promise<Review
   }
 }
 
+/** Verified display names for the given account IDs; IDs without a verified profile are left out. */
+export async function fetchPersonNames(uids: string[]): Promise<Record<string, string>> {
+  const db = clientDb();
+  const unique = [...new Set(uids.filter(Boolean))];
+  const profiles = await Promise.all(unique.map(uid => fetchCollectorProfile(db, uid)));
+  const names: Record<string, string> = {};
+  profiles.forEach((profile, i) => { if (profile?.display_name) names[unique[i]] = profile.display_name.trim(); });
+  return names;
+}
+
 /**
  * Bounded queue/history pages. Document-ID ordering preserves legacy records that lack dates;
  * date sorting/filtering applies to loaded rows and the screen states that scope explicitly.
