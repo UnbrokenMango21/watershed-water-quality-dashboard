@@ -46,7 +46,9 @@ export function LiveStreams() {
           <p className="ww-live-site">{site.name}</p>
           <p className="ww-live-date">Sampled {formatShortDate(condition.observedAt)}</p>
           <dl>
-            {SHOWN.map((key) => {
+            {[...SHOWN.filter((k) => condition.measurements.some((i) => i.parameter === k)),
+              ...parameterDefinitions.map((d) => d.key).filter((k) => !(SHOWN as readonly string[]).includes(k) && condition.measurements.some((i) => i.parameter === k))]
+              .slice(0, 4).map((key) => {
               const m = condition.measurements.find((item) => item.parameter === key);
               const def = parameterDefinitions.find((d) => d.key === key);
               if (!m || !def) return null;
