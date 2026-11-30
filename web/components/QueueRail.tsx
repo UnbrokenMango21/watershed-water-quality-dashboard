@@ -165,7 +165,7 @@ export default function QueueRail({ selectedId }: { selectedId: string | null })
                 <span className="queue-identity-note">{verified ? 'Verified account profile' : 'Name recorded on this revision'}{verified && recordedName && recordedName !== collectorName ? ` · Recorded as ${recordedName}` : ''}</span>
                 <span className="queue-row"><Icon name="flask" size={13} /><span>{row.currentRevision?.collection_stage ? humanizeCode(row.currentRevision.collection_stage) : formatText(row.currentRevision?.test_type)}</span><span className="queue-row-end">{row.submission.current_revision_no == null ? '' : `Rev ${row.submission.current_revision_no}`}</span></span>
               </span>
-              <span className="queue-tags"><FlagSummary counts={rowCounts(row)} compact hideInfo /><QualityInline value={row.currentRevision?.validation?.overall_quality_score ?? row.submission.overall_quality_score} /><span className="queue-code">{formatText(row.site?.site_code)}</span></span>
+              <span className="queue-tags"><FlagSummary counts={rowCounts(row)} compact hideInfo /><QualityInline value={row.currentRevision?.validation?.overall_quality_score ?? row.submission.overall_quality_score} /></span>
             </button>
             <div className="queue-history-actions"><button type="button" onClick={() => history(row.submission.site_id, '')}>Site history</button><button type="button" onClick={() => history('', row.submission.collector_user_id)}>Collector history</button></div>
           </div>;

@@ -20,13 +20,13 @@ const steps = [
   {
     title: "Publish Approved Information",
     body: "Only the latest approved version of a record is published, and only its public fields. Names, notes and private site details stay inside the project.",
-    visual: <Image src="/media/interface/qc-real-record.webp" alt="" width={1600} height={459} sizes="(min-width: 960px) 48vw, 100vw" className="ww-story-dashboard" />,
-    note: "A published lab record in the review console. The private site name is blurred.",
+    visual: <Image src="/media/interface/qc-real-record.webp" alt="" width={706} height={374} sizes="(min-width: 960px) 40vw, 90vw" className="ww-story-shot" />,
+    note: "What reviewers see, and the public name the dashboard uses. The private name is blurred.",
   },
   {
     title: "Explore the Results",
     body: "Anyone can open the dashboard, find a site on the map, follow its readings over time and download them. No account is needed.",
-    visual: <Image src="/media/dashboard-real.webp" alt="" width={1600} height={787} sizes="(min-width: 960px) 48vw, 100vw" className="ww-story-dashboard" />,
+    visual: <Image src="/media/dashboard-real.webp" alt="" width={1600} height={787} sizes="(min-width: 960px) 44vw, 92vw" className="ww-story-shot" />,
     note: "The public dashboard showing Sampling Site 1.",
   },
 ] as const;

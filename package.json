@@ -7,7 +7,7 @@
     "node": "24"
   },
   "scripts": {
-    "test:contracts": "node --test tests/validation/*.test.mjs tests/brand/*.test.mjs tests/qc/*.test.mjs tests/profile/*.test.mjs tests/identity/*.test.mjs",
+    "test:contracts": "node --test tests/validation/*.test.mjs tests/brand/*.test.mjs tests/qc/*.test.mjs tests/profile/*.test.mjs tests/identity/*.test.mjs tests/import/*.test.mjs",
     "test:trigger": "node --test tests/validation-trigger/firestore_trigger.test.mjs",
     "test:review": "node tests/review/run-tests.cjs",
     "test:publication": "node --test tests/publication/*.test.mjs",
@@ -17,11 +17,11 @@
     "test:emulator-identities": "node scripts/provision_test_users.mjs --apply && node scripts/seed_qc_smoke_data.mjs --apply"
   },
   "dependencies": {
+    "exceljs": "^4.4.0",
     "firebase-admin": "14.5.1",
     "firebase-functions": "7.4.0"
   },
   "devDependencies": {
-    "exceljs": "^4.4.0",
     "firebase-tools": "15.37.0"
   },
   "overrides": {

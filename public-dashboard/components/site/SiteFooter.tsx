@@ -22,7 +22,7 @@ export function SiteFooter() {
           <Link href="/accessibility">Accessibility</Link>
         </nav>
         <div className="ww-footer-credits">
-          <p>Photographs from the research group’s field work. Interface images show test data, not published readings. Watershed Watch is an independent project site and is not the official website of Penn State or the WaQuM Lab.</p>
+          <p>Photographs from the research group’s field work. Screenshot captions say whether they show a test record or published readings. Watershed Watch is an independent project site and is not the official website of Penn State or the WaQuM Lab.</p>
           <p>Watershed boundaries: <a href="https://www.usgs.gov/national-hydrography/watershed-boundary-dataset">USGS Watershed Boundary Dataset</a>. Basemaps and streams: Esri.</p>
         </div>
       </div>

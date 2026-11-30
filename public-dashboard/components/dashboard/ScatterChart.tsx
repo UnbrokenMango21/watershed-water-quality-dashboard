@@ -14,12 +14,14 @@ const axisTitle = (option: ChartOption) => {
 };
 
 /** One series of paired measurements from the same approved observation. Hand-built SVG, like TrendChart. */
-export function ScatterChart({ points, x, y, siteName, summary }: {
+export function ScatterChart({ points, x, y, siteName, summary, colorFor }: {
   points: PairPoint[];
   x: ChartOption;
   y: ChartOption;
   siteName: (siteId: string) => string;
   summary: string;
+  /** Optional per-site color; without it every point uses the brand accent. */
+  colorFor?: (siteId: string) => string;
 }) {
   const { ref, size } = useChartSize({ width: 520, height: 240 }, points.length);
   const [hovered, setHovered] = useState<number | null>(null);
@@ -29,7 +31,7 @@ export function ScatterChart({ points, x, y, siteName, summary }: {
   const yTicks = niceTicks(Math.min(...ys), Math.max(...ys));
   const [xMin, xMax] = [xTicks[0], xTicks.at(-1)!];
   const [yMin, yMax] = [yTicks[0], yTicks.at(-1)!];
-  const plot = { left: 56, right: size.width - 12, top: 10, bottom: size.height - 42 };
+  const plot = { left: 64, right: size.width - 18, top: 14, bottom: size.height - 44 };
   const xFor = (value: number) => plot.left + ((value - xMin) / (xMax - xMin || 1)) * (plot.right - plot.left);
   const yFor = (value: number) => plot.bottom - ((value - yMin) / (yMax - yMin || 1)) * (plot.bottom - plot.top);
 
@@ -59,7 +61,7 @@ export function ScatterChart({ points, x, y, siteName, summary }: {
       <text x="12" y={(plot.top + plot.bottom) / 2} transform={`rotate(-90 12 ${(plot.top + plot.bottom) / 2})`} textAnchor="middle" className="chart-unit-label">{axisTitle(y)}</text>
 
       {points.map((item, index) => (
-        <circle key={item.observationId} cx={xFor(item.x)} cy={yFor(item.y)} r={hovered === index ? 6 : 4.5} className="scatter-point" />
+        <circle key={item.observationId} cx={xFor(item.x)} cy={yFor(item.y)} r={hovered === index ? 6 : 4.5} className="scatter-point" style={colorFor ? { fill: colorFor(item.siteId), fillOpacity: 0.9 } : undefined} />
       ))}
       {/* Hit targets larger than the marks, drawn last so they sit on top. */}
       {points.map((item, index) => (

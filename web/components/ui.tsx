@@ -227,8 +227,7 @@ export function QualityInline({ value }: { value: Nullable<number> }) {
   const band = qualityBand(percent);
   return (
     <span className="badge badge-neutral" title={`Overall quality ${Math.round(percent)} of 100 (${band})`}>
-      <span className="sr-only">Overall quality </span>
-      Q {formatNumber(Math.round(percent))}
+      Quality {formatNumber(Math.round(percent))}
     </span>
   );
 }

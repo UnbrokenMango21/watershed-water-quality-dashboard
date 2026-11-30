@@ -221,6 +221,7 @@ html[data-menu-open] { overflow: hidden; }
 .ww-story-visual .ww-pic { position: absolute; inset: 0; }
 .ww-story-visual img.ww-story-phone, .ww-story-visual img.ww-story-console { width: auto; height: 84%; border-radius: 22px; box-shadow: 0 30px 60px -30px rgb(15 26 23 / 45%); }
 .ww-story-visual img.ww-story-console { border-radius: var(--pww-radius-md); background: var(--pww-surface); }
+.ww-story-visual img.ww-story-shot { width: 90%; height: auto; max-height: 80%; object-fit: contain; border-radius: var(--pww-radius-md); background: var(--pww-surface); box-shadow: 0 30px 60px -30px rgb(15 26 23 / 45%); }
 .ww-story-visual img.ww-story-dashboard { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 50%; }
 .ww-story-note { position: absolute; left: 16px; bottom: 14px; padding: 4px 10px; border-radius: var(--pww-radius-sm); background: rgb(15 26 23 / 62%); color: var(--ww-on-dark); font-size: 12.5px; }
 .ww-story-steps { margin: 0; padding: 0; list-style: none; }
@@ -323,6 +324,8 @@ html[data-menu-open] { overflow: hidden; }
   .ww-story-inline img.ww-story-phone, .ww-story-inline img.ww-story-console { position: absolute; left: 50%; top: 8%; width: auto; height: 84%; transform: translateX(-50%); border-radius: 18px; box-shadow: 0 24px 48px -28px rgb(15 26 23 / 45%); }
   .ww-story-inline img.ww-story-console { border-radius: var(--pww-radius-md); }
   .ww-story-inline img.ww-story-dashboard { width: 100%; height: 100%; object-fit: cover; object-position: 30% 50%; }
+  .ww-story-inline:has(img.ww-story-shot) { height: auto; padding: 16px; display: grid; place-items: center; }
+  .ww-story-inline img.ww-story-shot { width: 100%; height: auto; border-radius: var(--pww-radius-md); background: var(--pww-surface); box-shadow: 0 18px 36px -24px rgb(15 26 23 / 45%); }
   .ww-gallery-item-1 { grid-column: span 12; grid-row: auto; }
   .ww-gallery-item-1 .ww-gallery-button { height: auto; min-height: 0; aspect-ratio: 4 / 3; }
   .ww-gallery-item-2, .ww-gallery-item-3, .ww-gallery-item-4, .ww-gallery-item-5 { grid-column: span 6; }
