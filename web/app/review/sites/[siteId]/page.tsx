@@ -57,7 +57,8 @@ export default function SiteHistoryPage() {
   const rows = useMemo(() => (result ? buildSiteHistoryRows(result.records) : []), [result]);
   const summary = useMemo(() => siteHistorySummary(rows), [rows]);
   const siteName = result?.site?.site_name_display ?? result?.site?.site_code ?? siteId;
-  const context = [result?.site?.site_code, result?.site?.county ? `${result.site.county} County` : null, result?.site?.watershed_name]
+  const publicName = result?.site?.site_name_public ?? (result?.site?.site_code ? `Sampling Site ${result.site.site_code}` : null);
+  const context = [publicName ? `Public name: ${publicName}` : null, result?.site?.site_code, result?.site?.county ? `${result.site.county} County` : null, result?.site?.watershed_name]
     .filter((part): part is string => Boolean(part && String(part).trim()));
 
   function download(scope: ExportScope) {

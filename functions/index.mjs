@@ -28,10 +28,10 @@ const ARCGIS_PORTAL_URL = defineString('ARCGIS_PORTAL_URL', {
   default: 'https://www.arcgis.com',
   description: 'ArcGIS Online/Enterprise portal base URL used for OAuth app authentication.',
 });
-const OMIT_ARCGIS_PUBLICATION_FUNCTION = ENABLE_ARCGIS_PUBLICATION_FUNCTION.thenElse(
-  ARCGIS_PUBLICATION_FEATURE_SERVICE_URL.equals(''),
-  true,
-);
+// The publisher is registered only when both values are set (see publisherConfigured). An
+// `omit` CEL expression comparing the URL param fails in the Firebase CLI ("Illegal type coercion
+// of param ... to type boolean"), so registration itself is the gate.
+void ENABLE_ARCGIS_PUBLICATION_FUNCTION;
 // Firebase resolves every declared secret in a codebase before applying --only or
 // omit. Do not declare the publisher's secrets in a disabled deployment.
 const publisherConfigured = process.env.ENABLE_ARCGIS_PUBLICATION_FUNCTION === 'true'
@@ -185,7 +185,6 @@ export const publishApprovedObservation = publisherConfigured ? onDocumentUpdate
     memory: '512MiB',
     maxInstances: 5,
     retry: true,
-    omit: OMIT_ARCGIS_PUBLICATION_FUNCTION,
     secrets: [ARCGIS_OAUTH_CLIENT_ID, ARCGIS_OAUTH_CLIENT_SECRET],
   },
   async (event) => {

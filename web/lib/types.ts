@@ -187,6 +187,8 @@ export interface SiteDoc {
   site_id: string;
   site_code: Nullable<string>;
   site_name_display: Nullable<string>;
+  /** The only site name the public dashboard ever shows. */
+  site_name_public?: Nullable<string>;
   county: Nullable<string>;
   watershed_name: Nullable<string>;
   latitude: Nullable<number>;

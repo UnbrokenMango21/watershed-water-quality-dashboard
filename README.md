@@ -6,13 +6,11 @@
 
 [Website](https://watershedwatch.app) · [Water Quality Dashboard](https://watershedwatch.app/dashboard) · [Research](https://watershedwatch.app/research) · [QC Console (team only)](https://review.watershedwatch.app)
 
-Watershed Watch supports stream monitoring in the [Water Quality Management (WaQuM) Lab](https://sites.psu.edu/waqumlab/) in Penn State's Department of Agricultural and Biological Engineering. Field collectors record site visits in native iPhone and Android apps. Every submission is checked on the server and reviewed by a person before anything can reach the public. Approved readings are published through ArcGIS to a public website and dashboard that never see collector identities, reviewer notes or private workflow data.
+Watershed Watch supports stream monitoring in the [Water Quality Management (WaQuM) Lab](https://sites.psu.edu/waqumlab/) in Penn State's Department of Agricultural and Biological Engineering. Field collectors record site visits in native iPhone and Android apps, and the lab's earlier records come in from the supervisor's workbook through the same path. Every submission is checked on the server and reviewed by a person before anything can reach the public. Approved readings are published through ArcGIS to a public website and dashboard that never see collector identities, reviewer notes or private workflow data.
 
 The design goal is a field record whose history can be trusted: what was originally entered, what changed, who reviewed it and what was approved for publication.
 
-![The Water Quality Dashboard over Central Pennsylvania, with no published readings yet](public-dashboard/public/media/dashboard-today.webp)
-
-No readings have been published yet. Test observations stay private and are never published.
+Test observations stay private and are never published.
 
 ## How a reading becomes public
 
@@ -20,6 +18,7 @@ No readings have been published yet. Test observations stay private and are neve
 flowchart LR
   IOS["iPhone app<br/>SwiftUI"] --> FB
   AND["Android app<br/>Kotlin + Compose"] --> FB
+  WB["Supervisor workbook<br/>CSV / Excel import"] --> FB
   FB["Firebase Auth +<br/>private Firestore<br/>immutable revisions"] --> VAL["Server validation"]
   VAL --> QC["QC Console<br/>private, web/"]
   QC -->|request correction| FB
@@ -29,18 +28,18 @@ flowchart LR
   VIEWS --> SITE["Public website<br/>and dashboard<br/>public-dashboard/"]
 ```
 
-1. A collector records a visit in the app: site, GPS fix, method, conditions and whatever was measured. Drafts are saved on the device first.
+1. A collector records a visit in the app: site, GPS fix, method, conditions and whatever was measured. Drafts are saved on the device first. Historical lab records enter through [`scripts/import_workbook.mjs`](scripts/import_workbook.mjs): every column must map to the measurement catalog, every site must match the catalog exactly, and nothing is written until every row passes. Each row becomes an ordinary submission with its file, sheet and row recorded.
 2. Submitting freezes that revision. Firestore security rules stop collectors from changing it or from writing validation, review, audit or publication fields.
 3. A Cloud Function validates the revision against versioned rules in `config/` and moves it to review. Findings inform the reviewer and never change what was entered.
 4. A reviewer in the QC Console approves, requests a correction with a reason, or rejects. A correction creates revision N+1 and keeps revision N. Decisions on a stale revision are refused.
-5. Only the current approved revision is eligible to publish. Approval and successful publication are separate states. The publisher runs on the server and is switched off until the first authorized publication.
+5. Only the current approved revision is eligible to publish. Approval and successful publication are separate states. The publisher runs on the server with an ArcGIS app credential limited to the authoritative layer.
 6. The public site reads only anonymous, query-only ArcGIS views whose fields are checked against an exact allowlist. Anything unexpected fails closed. Production never falls back to demo data.
 
 Scientific contract: new submissions use schema 0.3.0 (supervisor email, 2026-10-20). It replaces the weather and flow choices and Water Color with Water Clarity, adds Precipitation and optional air temperature, riparian buffer and organization, and keeps every numeric measurement optional. Visual observations are required before final submission and each allows Unknown. Revisions on the 0.1.0 and 0.2.0 contracts keep their original rules until they are retired. See [`firebase/firestore.rules`](firebase/firestore.rules), [`config/collection_protocol.json`](config/collection_protocol.json) and the [scientific schema reconciliation](docs/SCIENTIFIC_SCHEMA_RECONCILIATION_2026-10-15.md).
 
 ## Current Status
 
-Checked 2026-11-28 against `main`. **LIVE_VERIFIED** means read from the live service that day; **HUMAN_GATE** means it waits on a person; **SOURCE_PRESENT** means the code exists but was not exercised for this table. Older evidence is in the [metrics ledger](docs/PROJECT_METRICS.md) and [release gates](project-control/RELEASE_GATES.md).
+Checked 2026-11-30. **LIVE_VERIFIED** means read from the live service that day; **HUMAN_GATE** means it waits on a person; **SOURCE_PRESENT** means the code exists but was not exercised for this table. Older evidence is in the [metrics ledger](docs/PROJECT_METRICS.md) and [release gates](project-control/RELEASE_GATES.md).
 
 | Surface | State | Evidence |
 | --- | --- | --- |
@@ -49,12 +48,10 @@ Checked 2026-11-28 against `main`. **LIVE_VERIFIED** means read from the live se
 | iPhone app | 1.0.0 (19) in TestFlight testing, export compliance complete. Not in the App Store. | LIVE_VERIFIED (App Store Connect) |
 | Android app | 1.0.0 (10000) on the Google Play internal testing track. Not publicly listed. | LIVE_VERIFIED (Play Console) |
 | Firebase backend | Firestore rules for schemas 0.1.0 to 0.3.0, Cloud Functions on Node 24 (validation, profile and access callables, account deletion, gated publisher) | LIVE_VERIFIED (deploy) |
-| ArcGIS public views | Four anonymous views, each with 0 records | LIVE_VERIFIED |
-| Publisher | Off by default. Activation needs an item-scoped ArcGIS credential and owner approval. | HUMAN_GATE |
-| First publication | Needs a provenance-cleared, non-test observation and an authorized human scientific decision | HUMAN_GATE |
-| Site catalog | Synthetic test sites are inactive, so the apps show no sites until real monitoring sites are imported from the supervisor's catalog | HUMAN_GATE |
-
-Nothing here is a scientific result yet.
+| Site catalog | Five monitoring sites from the supervisor's catalog are active in both apps. Public names are neutral; private site names stay reviewer-only. Synthetic test sites are inactive. | LIVE_VERIFIED |
+| Lab records | 103 field visits (Feb to Sep 2025, 874 measurements) imported from the supervisor's workbook under schema 0.2.0 and validated on the server | LIVE_VERIFIED |
+| Publisher | Deployed with an ArcGIS OAuth app credential scoped to the authoritative layer; token check passed | LIVE_VERIFIED (deploy) |
+| First publication | Approval of the imported records by an authorized reviewer, then publication to the public views | In progress |
 
 ## Public website
 
@@ -95,7 +92,7 @@ Neither image is a published reading. Image sources are listed in [image provena
 | [`config`](config) | Versioned contracts: collection protocol, measurement catalog, validation rules, workflow states, publication schema, brand tokens |
 | [`tests`](tests) | Contract, rules, validation, review, publication, profile and brand tests |
 | [`brand`](brand) | Watershed Watch logo kit and motion sources |
-| [`scripts`](scripts) | `dev.sh` command wrapper plus provisioning, verification and seeding tools |
+| [`scripts`](scripts) | `dev.sh` command wrapper, the supervisor workbook import, and provisioning, verification and seeding tools |
 | [`.github/workflows`](.github/workflows) | CI, CodeQL, dashboard visual QA and TestFlight release workflows |
 | [`docs`](docs/README.md) | Architecture, runbooks, design system, roadmap and dated records |
 | [`project-control`](project-control) | Release gates, test matrix and evidence index |

@@ -21,7 +21,7 @@ const NO_WATERSHED = "__none__";
 
 /** The public dashboard. `embedded` hides its own brand and links when it sits under the site header. */
 export function DashboardShell({ embedded = false }: { embedded?: boolean } = {}) {
-  const [activeRange, setActiveRange] = useState<RangeName>("90D");
+  const [activeRange, setActiveRange] = useState<RangeName>("All");
   const [activeParameter, setActiveParameter] = useState<DashboardParameter>("waterTemperature");
   const [sites, setSites] = useState<DashboardSite[]>([]);
   const [conditions, setConditions] = useState<Record<string, LatestSiteCondition | null>>({});
@@ -87,6 +87,21 @@ export function DashboardShell({ embedded = false }: { embedded?: boolean } = {}
     }).finally(() => { if (!cancelled) setLoadingSites(false); });
     return () => { cancelled = true; };
   }, [source, productionDataConfigured, retry]);
+
+  // Open on the most recently sampled site, so the first view shows real readings and a time series
+  // instead of an empty panel. Only once, and never overriding a visitor's own choice.
+  const [autoSelected, setAutoSelected] = useState(false);
+  useEffect(() => {
+    if (autoSelected || selectedSiteId || loadingSites) return;
+    if (new URLSearchParams(window.location.search).get("site") === "none") { setAutoSelected(true); return; }
+    const newest = Object.values(conditions)
+      .flatMap((condition) => (condition ? [condition] : []))
+      .sort((a, b) => String(b.observedAt).localeCompare(String(a.observedAt)))[0];
+    if (newest && sites.some((site) => site.id === newest.siteId)) {
+      setSelectedSiteId(newest.siteId);
+      setAutoSelected(true);
+    }
+  }, [autoSelected, conditions, loadingSites, selectedSiteId, sites]);
 
   const watershedOptions = useMemo(() => [...new Set(sites.map((site) => site.watershed?.trim()).filter((name): name is string => Boolean(name)))]
     .sort((a, b) => a.localeCompare(b)), [sites]);
@@ -180,23 +195,17 @@ export function DashboardShell({ embedded = false }: { embedded?: boolean } = {}
       <header className="app-bar">
         <div className="brand-block">
           {!embedded && (
-            <Link href="/" className="dashboard-brand">
+            <span className="dashboard-brand">
               {/* eslint-disable-next-line @next/next/no-img-element -- static SVG lockup */}
-              <img src="/brand/watershed-watch-horizontal.svg" alt="Watershed Watch home" width={147} height={30} />
-            </Link>
+              <img src="/brand/watershed-watch-horizontal.svg" alt="Watershed Watch" width={147} height={30} />
+            </span>
           )}
           <h1 className="dashboard-title">Water Quality Dashboard</h1>
-          {embedded && <FullScreenToggle />}
+          <FullScreenToggle />
           <div className="center-view-tabs" role="group" aria-label="Dashboard view">
             <button type="button" className={centerView === "map" ? "active" : ""} aria-pressed={centerView === "map"} onClick={() => setCenterView("map")}>Map</button>
             <button type="button" className={centerView === "charts" ? "active" : ""} aria-pressed={centerView === "charts"} onClick={openCharts}>Charts</button>
           </div>
-          {!embedded && (
-            <nav className="dashboard-nav" aria-label="Site">
-              <Link href="/research">Research</Link>
-              <Link href="/how-it-works">How It Works</Link>
-            </nav>
-          )}
         </div>
         {loadingSites ? (
           <span className="dashboard-availability-note" role="status">Checking for approved records…</span>

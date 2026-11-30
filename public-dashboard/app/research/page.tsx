@@ -18,9 +18,8 @@ export default function ResearchPage() {
         <p className="ww-kicker">Research</p>
         <h1>Watershed Research at Penn State</h1>
         <p className="ww-lead">
-          Watershed Watch supports field monitoring in the{" "}
-          <a href={labLinks.lab}>Water Quality Management (WaQuM) Lab</a>, a research and Extension group in Penn State’s Department of
-          Agricultural and Biological Engineering led by{" "}
+          We want to know how farming, roads and towns change the water in Pennsylvania’s streams, and which fixes help. This work happens in the{" "}
+          <a href={labLinks.lab}>Water Quality Management (WaQuM) Lab</a> in Penn State’s Department of Agricultural and Biological Engineering, led by{" "}
           <a href={labLinks.pi}>Dr. Femeena Pandara Valappil</a>.
         </p>
       </header>
@@ -35,7 +34,7 @@ export default function ResearchPage() {
       <section className="ww-wrap ww-section" aria-labelledby="themes-title">
         <header className="ww-section-head">
           <h2 id="themes-title">What the Lab Studies</h2>
-          <p className="ww-section-lead">The lab works where water science, sustainability and community engagement meet.</p>
+          
         </header>
         <ul className="ww-themes" role="list">
           {themes.map((theme) => (
@@ -51,8 +50,7 @@ export default function ResearchPage() {
         <div className="ww-wrap ww-split ww-split-flush">
           <div>
             <h2 id="fits-title">Where Watershed Watch Fits</h2>
-            <p>Stream monitoring depends on careful records. Watershed Watch was developed in the lab to collect field observations on a phone, have a person review each one, and share the approved results on a public dashboard.</p>
-            <p>It is one tool within the lab’s work. The projects and publications below belong to the lab and its collaborators.</p>
+            <p>Answering those questions takes years of careful field records. Watershed Watch is how the lab keeps them: every sample is logged on site, checked by a researcher and then shared. The projects and publications below belong to the lab and its collaborators.</p>
             <p className="ww-actions">
               <DashboardLink className="ww-button">Explore the Dashboard</DashboardLink>
               <Link href="/how-it-works" className="ww-text-link">How It Works</Link>

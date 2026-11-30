@@ -15,7 +15,7 @@ export default function GetTheAppPage() {
     <SitePage>
       <header className="ww-wrap ww-page-head">
         <h1>The Field App</h1>
-        <p className="ww-lead">Collectors record site visits with the Watershed Watch app. It is built for the project’s field team, so it isn’t open for public sign-up. You don’t need it to see published readings.</p>
+        <p className="ww-lead">The field app is for the research team and is available by invitation. Anyone can see published readings on the dashboard.</p>
       </header>
 
       <section className="ww-wrap ww-channels" aria-label="Availability">
@@ -47,7 +47,7 @@ export default function GetTheAppPage() {
 
       <section className="ww-wrap ww-closing" aria-labelledby="public-title">
         <h2 id="public-title">Looking for the Readings?</h2>
-        <p>Published readings are on the public dashboard. It works in any browser, with no account.</p>
+        <p>They’re on the dashboard. No account needed.</p>
         <p className="ww-closing-action"><DashboardLink className="ww-button ww-button-large">Explore the Dashboard</DashboardLink></p>
       </section>
     </SitePage>
