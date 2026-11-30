@@ -180,23 +180,17 @@ export function DashboardShell({ embedded = false }: { embedded?: boolean } = {}
       <header className="app-bar">
         <div className="brand-block">
           {!embedded && (
-            <Link href="/" className="dashboard-brand">
+            <span className="dashboard-brand">
               {/* eslint-disable-next-line @next/next/no-img-element -- static SVG lockup */}
-              <img src="/brand/watershed-watch-horizontal.svg" alt="Watershed Watch home" width={147} height={30} />
-            </Link>
+              <img src="/brand/watershed-watch-horizontal.svg" alt="Watershed Watch" width={147} height={30} />
+            </span>
           )}
           <h1 className="dashboard-title">Water Quality Dashboard</h1>
-          {embedded && <FullScreenToggle />}
+          <FullScreenToggle />
           <div className="center-view-tabs" role="group" aria-label="Dashboard view">
             <button type="button" className={centerView === "map" ? "active" : ""} aria-pressed={centerView === "map"} onClick={() => setCenterView("map")}>Map</button>
             <button type="button" className={centerView === "charts" ? "active" : ""} aria-pressed={centerView === "charts"} onClick={openCharts}>Charts</button>
           </div>
-          {!embedded && (
-            <nav className="dashboard-nav" aria-label="Site">
-              <Link href="/research">Research</Link>
-              <Link href="/how-it-works">How It Works</Link>
-            </nav>
-          )}
         </div>
         {loadingSites ? (
           <span className="dashboard-availability-note" role="status">Checking for approved records…</span>
