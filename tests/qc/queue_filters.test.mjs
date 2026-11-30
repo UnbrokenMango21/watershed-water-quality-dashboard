@@ -65,3 +65,15 @@ test('cursor pages merge overlapping stable submission IDs without duplicates or
   assert.equal(merged.find(r => r.submission.submission_id === 'same').submission.status, 'APPROVED');
   assert.equal(original.submission.status, 'PENDING_REVIEW');
 });
+
+test('test-site records are hidden unless asked for', async () => {
+  const { filterQueueRows } = await import('../../web/lib/queueFilters.mjs');
+  const base = { query: '', watershed: '', stream: '', labStage: '', dateBasis: 'collected', dateFrom: '', dateTo: '', attention: [] };
+  const rows = [
+    { submission: { submission_id: 'a', site_id: 'site-test-001' }, site: { site_code: 'TEST-001' } },
+    { submission: { submission_id: 'b', site_id: 'site-synthetic-001' }, site: { site_code: 'SYN-001' } },
+    { submission: { submission_id: 'c', site_id: 'site-ws-01' }, site: { site_code: 'WS-01' } },
+  ];
+  assert.deepEqual(filterQueueRows(rows, base).map((r) => r.submission.submission_id), ['c']);
+  assert.equal(filterQueueRows(rows, { ...base, includeTest: true }).length, 3);
+});

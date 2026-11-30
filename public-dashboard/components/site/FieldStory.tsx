@@ -20,14 +20,14 @@ const steps = [
   {
     title: "Publish Approved Information",
     body: "Only the latest approved version of a record is published, and only its public fields. Names, notes and private site details stay inside the project.",
-    visual: <Image src="/media/interface/qc-entered-canonical.webp" alt="" width={706} height={402} sizes="(min-width: 960px) 48vw, 100vw" className="ww-story-dashboard" />,
-    note: "Entered and standard values for a test record.",
+    visual: <Photo id="restored-channel" sizes="(min-width: 960px) 48vw, 100vw" decorative />,
+    note: "A stream channel lined with rock and wood.",
   },
   {
     title: "Explore the Results",
     body: "Anyone can open the dashboard, find a site on the map, follow its readings over time and download them. No account is needed.",
-    visual: <Image src="/media/dashboard-today.webp" alt="" width={2400} height={1500} sizes="(min-width: 960px) 48vw, 100vw" className="ww-story-dashboard" />,
-    note: "The public dashboard.",
+    visual: <Photo id="farmland-valley" sizes="(min-width: 960px) 48vw, 100vw" decorative />,
+    note: "Farmland below a wooded ridge.",
   },
 ] as const;
 

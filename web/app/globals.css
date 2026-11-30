@@ -827,8 +827,17 @@ textarea:focus-visible {
 }
 
 .record-inner {
-  padding: 20px 24px 56px;
-  max-width: 1500px;
+  padding: 20px 28px 56px;
+  max-width: 2200px;
+}
+
+/* Wide screens: give the side column (location map, decision) room instead of leaving the right edge empty. */
+@media (min-width: 1700px) {
+  .record-inner { --aside-w: 460px; }
+  .record-inner .location-map { height: 340px; }
+}
+@media (min-width: 2100px) {
+  .record-inner { --aside-w: 540px; }
 }
 
 .record-back {
