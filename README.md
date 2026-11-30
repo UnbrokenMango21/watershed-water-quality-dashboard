@@ -6,52 +6,52 @@
 
 [Website](https://watershedwatch.app) · [Water Quality Dashboard](https://watershedwatch.app/dashboard) · [Research](https://watershedwatch.app/research) · [QC Console (team only)](https://review.watershedwatch.app)
 
-Watershed Watch supports stream monitoring in the [Water Quality Management (WaQuM) Lab](https://sites.psu.edu/waqumlab/) in Penn State's Department of Agricultural and Biological Engineering. Field collectors record site visits in native iPhone and Android apps, and the lab's earlier records come in from the supervisor's workbook through the same path. Every submission is checked on the server and reviewed by a person before anything can reach the public. Approved readings are published through ArcGIS to a public website and dashboard that never see collector identities, reviewer notes or private workflow data.
+Watershed Watch helps the [Water Quality Management (WaQuM) Lab](https://sites.psu.edu/waqumlab/) in Penn State's Department of Agricultural and Biological Engineering track the health of local streams. Researchers wade in through the seasons, measure things like temperature, oxygen and nutrients, and share what they find with anyone who is curious.
 
-The design goal is a field record whose history can be trusted: what was originally entered, what changed, who reviewed it and what was approved for publication.
-
-Test observations stay private and are never published.
+Every reading is checked by a person before it appears in public, and nothing a researcher entered is ever overwritten. You can always see what was measured, what changed and who approved it.
 
 ## How a reading becomes public
 
 ```mermaid
 flowchart LR
-  IOS["iPhone app<br/>SwiftUI"] --> FB
-  AND["Android app<br/>Kotlin + Compose"] --> FB
-  WB["Supervisor workbook<br/>CSV / Excel import"] --> FB
-  FB["Firebase Auth +<br/>private Firestore<br/>immutable revisions"] --> VAL["Server validation"]
-  VAL --> QC["QC Console<br/>private, web/"]
-  QC -->|request correction| FB
-  QC -->|human approves<br/>current revision| PUB["Server publisher<br/>publication/"]
-  PUB --> AGS["Private ArcGIS<br/>service"]
-  AGS --> VIEWS["Restricted anonymous<br/>public views"]
-  VIEWS --> SITE["Public website<br/>and dashboard<br/>public-dashboard/"]
+  subgraph field["In the field"]
+    direction TB
+    IOS["iPhone app"]
+    AND["Android app"]
+    WB["Lab spreadsheet"]
+  end
+  subgraph team["Behind the scenes"]
+    direction LR
+    STORE["Saved and locked"] --> CHECK["Automatic checks"] --> REVIEW["A researcher reviews"]
+  end
+  subgraph public["In public"]
+    direction LR
+    MAP["Published map data"] --> SITE["Website and dashboard"]
+  end
+  field --> STORE
+  REVIEW -- "needs a fix" --> STORE
+  REVIEW -- "approved" --> MAP
+
+  classDef box fill:#f3f1ea,stroke:#2f5d4a,color:#1d2b24
+  class IOS,AND,WB,STORE,CHECK,REVIEW,MAP,SITE box
+  style field fill:#e7efe9,stroke:#9bb8a8
+  style team fill:#f6f3ec,stroke:#c9bfa8
+  style public fill:#e6eef3,stroke:#9fb6c6
 ```
 
-1. A collector records a visit in the app: site, GPS fix, method, conditions and whatever was measured. Drafts are saved on the device first. Historical lab records enter through [`scripts/import_workbook.mjs`](scripts/import_workbook.mjs): every column must map to the measurement catalog, every site must match the catalog exactly, and nothing is written until every row passes. Each row becomes an ordinary submission with its file, sheet and row recorded.
-2. Submitting freezes that revision. Firestore security rules stop collectors from changing it or from writing validation, review, audit or publication fields.
-3. A Cloud Function validates the revision against versioned rules in `config/` and moves it to review. Findings inform the reviewer and never change what was entered.
-4. A reviewer in the QC Console approves, requests a correction with a reason, or rejects. A correction creates revision N+1 and keeps revision N. Decisions on a stale revision are refused.
-5. Only the current approved revision is eligible to publish. Approval and successful publication are separate states. The publisher runs on the server with an ArcGIS app credential limited to the authoritative layer.
-6. The public site reads only anonymous, query-only ArcGIS views whose fields are checked against an exact allowlist. Anything unexpected fails closed. Production never falls back to demo data.
+1. **Collect.** At a stream, a researcher records the visit in the phone app: the site, the conditions and whatever they measured. It saves on the phone first, so a weak signal never loses a visit. Older lab results come in from the lab's spreadsheet the same way.
+2. **Lock.** Once a visit is submitted it can't be edited. A fix is saved as a new version, and the original is kept.
+3. **Check.** The system looks for missing details, unit mix-ups and unusual values, and flags them for the reviewer. It never changes the numbers.
+4. **Review.** A researcher approves the visit, sends it back for a fix, or rejects it.
+5. **Publish.** Only approved visits go public, and only their public details. Names, notes and private site locations stay inside the project.
+6. **Explore.** Anyone can open the [dashboard](https://watershedwatch.app/dashboard), find a site on the map, follow its readings over time and download them. No account is needed.
 
-Scientific contract: new submissions use schema 0.3.0 (supervisor email, 2026-10-20). It replaces the weather and flow choices and Water Color with Water Clarity, adds Precipitation and optional air temperature, riparian buffer and organization, and keeps every numeric measurement optional. Visual observations are required before final submission and each allows Unknown. Revisions on the 0.1.0 and 0.2.0 contracts keep their original rules until they are retired. See [`firebase/firestore.rules`](firebase/firestore.rules), [`config/collection_protocol.json`](config/collection_protocol.json) and the [scientific schema reconciliation](docs/SCIENTIFIC_SCHEMA_RECONCILIATION_2026-10-15.md).
+## Where things stand (November 2026)
 
-## Current Status
-
-Checked 2026-11-30. **LIVE_VERIFIED** means read from the live service that day; **HUMAN_GATE** means it waits on a person; **SOURCE_PRESENT** means the code exists but was not exercised for this table. Older evidence is in the [metrics ledger](docs/PROJECT_METRICS.md) and [release gates](project-control/RELEASE_GATES.md).
-
-| Surface | State | Evidence |
-| --- | --- | --- |
-| Website and dashboard | [watershedwatch.app](https://watershedwatch.app) on Firebase App Hosting (Node 24), with security headers and a content security policy | LIVE_VERIFIED |
-| QC Console | [review.watershedwatch.app](https://review.watershedwatch.app), team sign-in only | LIVE_VERIFIED |
-| iPhone app | 1.0.0 (19) in TestFlight testing, export compliance complete. Not in the App Store. | LIVE_VERIFIED (App Store Connect) |
-| Android app | 1.0.0 (10000) on the Google Play internal testing track. Not publicly listed. | LIVE_VERIFIED (Play Console) |
-| Firebase backend | Firestore rules for schemas 0.1.0 to 0.3.0, Cloud Functions on Node 24 (validation, profile and access callables, account deletion, gated publisher) | LIVE_VERIFIED (deploy) |
-| Site catalog | Five monitoring sites from the supervisor's catalog are active in both apps. Public names are neutral; private site names stay reviewer-only. Synthetic test sites are inactive. | LIVE_VERIFIED |
-| Lab records | 103 field visits (Feb to Sep 2025, 874 measurements) imported from the supervisor's workbook under schema 0.2.0 and validated on the server | LIVE_VERIFIED |
-| Publisher | Deployed with an ArcGIS OAuth app credential scoped to the authoritative layer; token check passed | LIVE_VERIFIED (deploy) |
-| First publication | All 103 imported records approved by an authorized reviewer and published to the public views on 2026-11-30 | LIVE_VERIFIED |
+- **October 2026:** the field form was updated to the lab supervisor's latest requirements.
+- **November 2026:** the iPhone app is in TestFlight testing and the Android app is on Google Play internal testing. Neither is publicly listed yet.
+- **30 November 2026:** the first real data went public: 103 lab visits from February to September 2025 at five monitoring sites, each one reviewed before publishing. Sites appear publicly as "Sampling Site 1" to "Sampling Site 5".
+- **Next:** more field visits through the apps, a spreadsheet upload page for reviewers, and public app store listings.
 
 ## Public website
 
@@ -71,11 +71,9 @@ The public site is the Next.js app in `public-dashboard/`. Structure, components
 
 ## Screens
 
-| Public dashboard, production mode against the empty public views | QC Console with emulator test data |
+| Public dashboard | Review console (private site name blurred) |
 | --- | --- |
-| ![Public dashboard showing reference watershed geography and no published readings](public-dashboard/public/media/dashboard-today.webp) | ![QC Console record view with a sample location map, emulator test record](docs/images/portfolio/qc-console-record.png) |
-
-Neither image is a published reading. Image sources are listed in [image provenance](docs/images/portfolio/README.md) and the [dashboard README](public-dashboard/README.md).
+| ![Public dashboard with the map, latest readings and a temperature chart for Sampling Site 1](public-dashboard/public/media/dashboard-real.webp) | ![A published lab record in the review console](public-dashboard/public/media/interface/qc-real-record.webp) |
 
 ## Repository map
 
@@ -133,6 +131,17 @@ bash scripts/dev.sh ios-ui       # iOS UI workflow against local emulators
 - [Supervisor question register](docs/SUPERVISOR_QUESTIONS.md)
 - [Repository audit, 2026-11-28](docs/REPO_AUDIT_2026-11-28.md)
 - [Engineering ledger](docs/ENGINEERING_LEDGER.md) for current ownership between agents
+
+## Technical notes
+
+These are for people working on the code.
+
+- **Architecture.** Native SwiftUI (iPhone) and Kotlin/Jetpack Compose (Android) apps write to Firebase Authentication and a private Firestore database. A Cloud Function validates each submission against versioned rules in `config/`. Reviewers work in the private Next.js console in `web/`. The server publisher in `publication/` sends approved records to a private ArcGIS service, and the public site in `public-dashboard/` reads only restricted, anonymous ArcGIS views.
+- **Records are permanent.** A submitted revision is immutable. A correction creates revision N+1 and keeps N. Firestore rules stop collectors from writing validation, review, audit or publication fields, and a reviewer can't decide on their own submission.
+- **Publishing.** Only the current approved revision can publish, and approval is tracked separately from publication success. The public site checks every view against an exact field allowlist and fails closed on anything unexpected. It never falls back to demo data.
+- **Scientific contract.** New submissions use schema 0.3.0 (supervisor email, 2026-10-20): Water Clarity replaces Water Color, Precipitation is added, and air temperature, riparian buffer and organization are optional. No numeric measurement is mandatory. Visual observations are required before final submission and allow Unknown. Revisions on 0.1.0 and 0.2.0 keep their original rules until retired. See [`firebase/firestore.rules`](firebase/firestore.rules), [`config/collection_protocol.json`](config/collection_protocol.json) and the [schema reconciliation](docs/SCIENTIFIC_SCHEMA_RECONCILIATION_2026-10-15.md).
+- **Spreadsheet import.** [`scripts/import_workbook.mjs`](scripts/import_workbook.mjs) maps every column to the measurement catalog and every site to the catalog exactly, and writes nothing unless every row passes. Each row becomes an ordinary submission that records its file, sheet and row.
+- **Release evidence.** Dated test and deployment evidence lives in the [metrics ledger](docs/PROJECT_METRICS.md) and [release gates](project-control/RELEASE_GATES.md), not in this page.
 
 ## Stack
 
