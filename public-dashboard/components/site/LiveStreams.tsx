@@ -54,8 +54,8 @@ export function LiveStreams() {
               if (!m || !def) return null;
               return (
                 <div key={key}>
-                  <dt>{def.shortLabel}</dt>
-                  <dd>{m.value.toFixed(def.decimals)} <span>{m.unit}</span></dd>
+                  <dt>{def.shortLabel}{/ as [A-Z]+$/.test(m.unit) ? ` (${m.unit.replace(/^.* as /, "as ")})` : ""}</dt>
+                  <dd>{m.value.toFixed(def.decimals)} <span>{m.unit.replace(/ as [A-Z]+$/, "")}</span></dd>
                 </div>
               );
             })}

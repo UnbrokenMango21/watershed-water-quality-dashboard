@@ -13,7 +13,8 @@
  * exactly as stored — the console never converts.
  */
 import Link from 'next/link';
-import { Fragment, useCallback, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { fetchPersonNames } from '@/lib/data';
 import type { User } from 'firebase/auth';
 
 import { Icon, type IconName } from '@/components/icons';
@@ -253,7 +254,7 @@ function MeasurementsTable({ measurements }: { measurements: MeasurementDoc[] })
                     <span className="cell-sub" style={{ color: 'var(--text-secondary)' }}>
                       {formatText(measurement.method_name, NOT_RECORDED)}
                     </span>
-                    <span className="cell-sub">{formatText(measurement.instrument_name, NOT_RECORDED)}</span>
+                    {measurement.instrument_name ? <span className="cell-sub" style={{ color: 'var(--text-secondary)' }}>{measurement.instrument_name}</span> : null}
                   </td>
                   <td data-label="Analyzed" className="nowrap">
                     {/* Legacy 0.1.0 measurements have no analysis time; show when they were entered instead. */}
@@ -412,13 +413,29 @@ function Findings({ flags }: { flags: ValidationFlagDoc[] }) {
 
 /* ------------------------------------------------------------- history -- */
 
+/** Resolves account IDs to verified display names; unresolved IDs fall back to the role label. */
+function usePersonNames(uids: Array<string | null | undefined>): Record<string, string> {
+  const key = [...new Set(uids.filter((uid): uid is string => Boolean(uid)))].sort().join('|');
+  const [names, setNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!key) return;
+    let live = true;
+    fetchPersonNames(key.split('|')).then(result => { if (live) setNames(result); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [key]);
+  return names;
+}
+
 function AuditTimeline({ audit }: { audit: AuditDoc[] }) {
+  const people = usePersonNames(audit.filter(e => e.actor_type !== 'VALIDATION_SERVICE' && e.actor_type !== 'PUBLISHING_SERVICE').map(e => e.actor_id));
   if (audit.length === 0) return <p className="muted">No audit events recorded.</p>;
   return (
     <ol className="timeline">
       {audit.map((event) => {
         const isDecision = DECISION_EVENTS.test(String(event.event_type ?? ''));
-        const actor = event.actor_type ? (ACTOR_LABELS[event.actor_type] ?? humanizeSentence(event.actor_type)) : null;
+        const role = event.actor_type ? (ACTOR_LABELS[event.actor_type] ?? humanizeSentence(event.actor_type)) : null;
+        const person = event.actor_id ? people[event.actor_id] : undefined;
+        const actor = person ? (role ? `${person} · ${role}` : person) : role;
         return (
           <li
             key={event.audit_id}
@@ -546,9 +563,9 @@ export default function RecordView({ detail, user }: { detail: SubmissionDetail;
         />
         <Fact
           icon="tool"
-          label="Instrument"
-          value={formatText(currentRevision?.instrument_name, NOT_RECORDED)}
-          sub={currentRevision?.method_name ?? undefined}
+          label={currentRevision?.instrument_name ? 'Instrument' : 'Method'}
+          value={formatText(currentRevision?.instrument_name ?? currentRevision?.method_name, NOT_RECORDED)}
+          sub={currentRevision?.instrument_name ? currentRevision?.method_name ?? undefined : undefined}
         />
       </div>
 
@@ -721,7 +738,7 @@ export default function RecordView({ detail, user }: { detail: SubmissionDetail;
                   <span className="qc-label" title={label}>
                     {label}
                   </span>
-                  <span className="qc-value">{formatNumber(value)}</span>
+                  <span className="qc-value">{formatNumber(value == null ? value : Math.round(value * 10) / 10)}</span>
                 </div>
               ))}
             </div>
@@ -779,7 +796,7 @@ export default function RecordView({ detail, user }: { detail: SubmissionDetail;
                         <span className="cell-sub" style={{ color: 'var(--text-secondary)' }}>
                           {formatText(revision.method_name, NOT_RECORDED)}
                         </span>
-                        <span className="cell-sub">{formatText(revision.instrument_name, NOT_RECORDED)}</span>
+                        {revision.instrument_name ? <span className="cell-sub" style={{ color: 'var(--text-secondary)' }}>{revision.instrument_name}</span> : null}
                       </td>
                     </tr>
                   ))}

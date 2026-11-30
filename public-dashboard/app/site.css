@@ -2,7 +2,7 @@
    prefixed ww- so these rules never touch the dashboard application. */
 .ww-site {
   --ww-max: 1200px;
-  --ww-gutter: clamp(20px, 5vw, 48px);
+  --ww-gutter: clamp(20px, 4vw, 64px);
   --ww-header: 68px;
   --ww-hemlock-deep: #0A4A3C;
   min-height: 100dvh;
@@ -153,7 +153,7 @@ html[data-menu-open] { overflow: hidden; }
 @media (min-width: 761px) { .ww-menu { display: none; } }
 
 /* ===================================================================== Flagship pass (2026-11-28) */
-.ww-site { --ww-max: 1240px; --ww-night: #0F1A17; --ww-on-dark: #F4EFE6; --ww-on-dark-muted: rgb(244 239 230 / 78%); --ww-ease: cubic-bezier(0.2, 0, 0, 1); }
+.ww-site { --ww-max: clamp(1120px, 84vw, 1760px); --ww-night: #0F1A17; --ww-on-dark: #F4EFE6; --ww-on-dark-muted: rgb(244 239 230 / 78%); --ww-ease: cubic-bezier(0.2, 0, 0, 1); }
 .ww-visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 :where(.ww-site:not(.ww-app-frame)) :where(h2) { font-size: clamp(30px, 3.4vw, 48px); line-height: 1.08; letter-spacing: -0.028em; }
 :where(.ww-site:not(.ww-app-frame)) :where(h3) { font-size: 20px; letter-spacing: -0.01em; }
@@ -487,3 +487,6 @@ html[data-menu-open] { overflow: hidden; }
 .ww-feature { max-width: calc(var(--ww-max) + var(--ww-gutter) * 2); margin: 0 auto; width: calc(100% - var(--ww-gutter) * 2); border-radius: var(--pww-radius-lg); min-height: min(50svh, 480px) !important; }
 .ww-feature { max-width: var(--ww-max); }
 .ww-feature .ww-feature-shade { background: linear-gradient(90deg, rgb(15 26 23 / 86%) 0%, rgb(15 26 23 / 62%) 45%, rgb(15 26 23 / 10%) 80%), linear-gradient(0deg, rgb(15 26 23 / 50%) 0%, rgb(15 26 23 / 0%) 50%); }
+
+/* Live cards: values and units stay on one line; the basis ("as N") moves to the label. */
+.ww-live-card dd { white-space: nowrap; }
