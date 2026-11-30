@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { buildImportPlan, calendarDateNoon, mapColumns } from '../../scripts/lib/workbookImport.mjs';
+
+// Test fixture only: an invented site and values, never real lab data.
+const sites = [{ site_id: 'site-fixture-01', site_code: 'FX-01', workbook_site_id: '9', workbook_name: 'Fixture Run', latitude: 40.8, longitude: -77.9 }];
+const header = ['SiteID', 'SiteName', 'Review Status', 'Latitude', 'Longitude', 'Date', 'Weather Condition', 'Temp (F)', 'Temp_C', 'PH', 'Nitrate (mg/L)', 'Phosphate (mg/L)'];
+const base = { fileName: 'fixture.xlsx', fileSha256: 'f'.repeat(64), sites, importerUid: 'uid-fixture', basis: { nitrate: 'mg-no3-l', phosphate: 'mg-po4-l' }, now: new Date('2026-11-30T12:00:00Z') };
+
+test('maps a clean row to a 0.2.0 submission with converted lab values and provenance', () => {
+  const plan = buildImportPlan({ ...base, rows: [header, [9, 'Fixture Run', 'approved', 40.8, -77.9, new Date('2025-03-11T00:00:00Z'), 'Sunny', 59, 10.5, 7.4, 1.0, 'BDL']] });
+  assert.deepEqual(plan.errors, []);
+  const r = plan.records[0];
+  assert.equal(r.submission.schema_version, '0.2.0');
+  assert.equal(r.revision.temp_c, 10.5);
+  assert.equal(r.revision.weather_condition, 'Clear');
+  assert.equal(r.revision.time_known, false);
+  assert.match(r.revision.field_notes_original, /air temperature: 59 °F/);
+  assert.match(r.revision.field_notes_original, /Below detection limit: Phosphate/);
+  const no3 = r.measurements.find((m) => m.parameter_code === 'NITRATE_MG_L');
+  assert.equal(no3.entered_value, 1.0);
+  assert.ok(Math.abs(no3.value - 14 / 62) < 1e-12);
+  assert.equal(no3.analysis_stage, 'LAB');
+  assert.equal(r.measurements.some((m) => m.parameter_code === 'PHOSPHATE_MG_L'), false);
+});
+
+test('blocks the whole import on an unknown site, a mismatched name or an unknown column', () => {
+  assert.match(buildImportPlan({ ...base, rows: [header, [7, 'Fixture Run', 'approved', 40.8, -77.9, new Date('2025-03-11'), 'Sunny', 59, 10, 7, 1, 1]] }).errors[0], /not in the site catalog/);
+  assert.match(buildImportPlan({ ...base, rows: [header, [9, 'Fixture Rn', 'approved', 40.8, -77.9, new Date('2025-03-11'), 'Sunny', 59, 10, 7, 1, 1]] }).errors[0], /does not match/);
+  assert.match(mapColumns([...header, 'Mystery']).errors[0], /not recognized/);
+  const plan = buildImportPlan({ ...base, rows: [header, [9, 'Fixture Run', 'approved', 40.8, -77.9, new Date('2025-03-11'), 'Sunny', 59, 'abc', 7, 1, 1]] });
+  assert.equal(plan.records.length, 0);
+});
+
+test('refuses to guess the nitrate and phosphate basis', () => {
+  const plan = buildImportPlan({ ...base, basis: {}, rows: [header] });
+  assert.match(plan.errors[0], /basis/);
+});
+
+test('stores a date without time at noon Eastern', () => {
+  assert.equal(calendarDateNoon(new Date('2025-02-25T00:00:00Z')).toISOString(), '2025-02-25T17:00:00.000Z');
+  assert.equal(calendarDateNoon(new Date('2025-07-01T00:00:00Z')).toISOString(), '2025-07-01T16:00:00.000Z');
+});

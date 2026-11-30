@@ -21,6 +21,7 @@
     "firebase-functions": "7.4.0"
   },
   "devDependencies": {
+    "exceljs": "^4.4.0",
     "firebase-tools": "15.37.0"
   },
   "overrides": {
