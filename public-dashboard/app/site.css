@@ -456,3 +456,7 @@ html[data-menu-open] { overflow: hidden; }
   .ww-details details[open] summary { grid-column: 1 / -1; }
   .ww-details details[open] .ww-chapter-figures { margin-top: 0; }
 }
+
+/* Keep page photos from dominating the screen */
+.ww-photo-wide .ww-pic, .ww-about-photo { max-height: min(44vh, 440px); overflow: hidden; border-radius: var(--pww-radius-lg); }
+.ww-about-photo img { width: 100%; height: min(44vh, 440px); object-fit: cover; }

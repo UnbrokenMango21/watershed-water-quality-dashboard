@@ -35,7 +35,7 @@ export default function ResearchPage() {
       <section className="ww-wrap ww-section" aria-labelledby="themes-title">
         <header className="ww-section-head">
           <h2 id="themes-title">What the Lab Studies</h2>
-          <p className="ww-section-lead">The lab works where water science, sustainability and community engagement meet.</p>
+          
         </header>
         <ul className="ww-themes" role="list">
           {themes.map((theme) => (
@@ -51,8 +51,7 @@ export default function ResearchPage() {
         <div className="ww-wrap ww-split ww-split-flush">
           <div>
             <h2 id="fits-title">Where Watershed Watch Fits</h2>
-            <p>Stream monitoring depends on careful records. Watershed Watch was developed in the lab to collect field observations on a phone, have a person review each one, and share the approved results on a public dashboard.</p>
-            <p>It is one tool within the lab’s work. The projects and publications below belong to the lab and its collaborators.</p>
+            <p>Watershed Watch is the lab’s tool for recording field samples, reviewing them and sharing the approved results. The projects and publications below belong to the lab and its collaborators.</p>
             <p className="ww-actions">
               <DashboardLink className="ww-button">Explore the Dashboard</DashboardLink>
               <Link href="/how-it-works" className="ww-text-link">How It Works</Link>

@@ -14,7 +14,7 @@ export default function HowItWorksPage() {
     <SitePage>
       <header className="ww-wrap ww-page-head">
         <h1>How It Works</h1>
-        <p className="ww-lead">Every reading on the dashboard was collected in the field and checked by a person before anyone outside the project could see it.</p>
+        <p className="ww-lead">Every reading was collected in the field and checked by a person before it went public.</p>
       </header>
 
       <section className="ww-wrap ww-section" aria-label="Four steps from stream to dashboard">
@@ -25,7 +25,7 @@ export default function HowItWorksPage() {
       <section className="ww-wrap ww-section ww-details" aria-labelledby="details-title">
         <header className="ww-section-head">
           <h2 id="details-title">Methodology Details</h2>
-          <p className="ww-section-lead">For readers who want the specifics of each step.</p>
+          
         </header>
       <div className="ww-chapters">
         <details className="ww-chapter" id="at-the-stream">
@@ -35,6 +35,7 @@ export default function HowItWorksPage() {
             <p>They enter only what they measured. No single measurement is required, but weather, water color and flow are always noted, even when the answer is Unknown.</p>
             <p>Each value keeps the unit the collector chose, alongside a standard unit for comparison. Chloride, sulfate, nitrate and phosphate also record where and when they were analyzed.</p>
             <p>Everything is saved on the phone first and sent when there is a connection.</p>
+            <p>Earlier lab records come in through a workbook import. Each row becomes the same kind of record as a phone submission and goes through the same checks and review.</p>
           </div>
           <div className="ww-chapter-figures ww-pair">
             <figure className="ww-figure ww-figure-phone">
@@ -127,10 +128,6 @@ export default function HowItWorksPage() {
         </div>
       </section>
 
-      <section className="ww-wrap ww-closing" aria-labelledby="empty-title">
-        <h2 id="empty-title">Why the Dashboard May Be Empty</h2>
-        <p>The system is running, but no reading has been published yet. The first publication waits for an authorized, non-test sample and a reviewer’s decision. Until then the dashboard shows reference geography only.</p>
-      </section>
     </SitePage>
   );
 }
