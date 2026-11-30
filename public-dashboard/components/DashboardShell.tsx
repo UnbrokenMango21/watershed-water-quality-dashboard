@@ -88,6 +88,20 @@ export function DashboardShell({ embedded = false }: { embedded?: boolean } = {}
     return () => { cancelled = true; };
   }, [source, productionDataConfigured, retry]);
 
+  // Open on the most recently sampled site, so the first view shows real readings and a time series
+  // instead of an empty panel. Only once, and never overriding a visitor's own choice.
+  const [autoSelected, setAutoSelected] = useState(false);
+  useEffect(() => {
+    if (autoSelected || selectedSiteId || loadingSites) return;
+    const newest = Object.values(conditions)
+      .flatMap((condition) => (condition ? [condition] : []))
+      .sort((a, b) => String(b.observedAt).localeCompare(String(a.observedAt)))[0];
+    if (newest && sites.some((site) => site.id === newest.siteId)) {
+      setSelectedSiteId(newest.siteId);
+      setAutoSelected(true);
+    }
+  }, [autoSelected, conditions, loadingSites, selectedSiteId, sites]);
+
   const watershedOptions = useMemo(() => [...new Set(sites.map((site) => site.watershed?.trim()).filter((name): name is string => Boolean(name)))]
     .sort((a, b) => a.localeCompare(b)), [sites]);
   const hasUnassignedWatershed = useMemo(() => sites.some((site) => !site.watershed?.trim()), [sites]);

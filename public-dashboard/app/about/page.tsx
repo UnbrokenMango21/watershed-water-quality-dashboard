@@ -15,7 +15,7 @@ export default function AboutPage() {
     <SitePage>
       <header className="ww-wrap ww-page-head">
         <h1>About Watershed Watch</h1>
-        <p className="ww-lead">Stream water quality from Central Pennsylvania, recorded in the field and shared after review. Part of Penn State’s <Link href="/research">watershed research</Link>.</p>
+        <p className="ww-lead">A public window into the streams Penn State researchers sample in Central Pennsylvania. Part of the lab’s <Link href="/research">watershed research</Link>.</p>
       </header>
 
       <div className="ww-wrap">

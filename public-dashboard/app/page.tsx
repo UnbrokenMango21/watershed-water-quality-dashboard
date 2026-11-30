@@ -13,7 +13,7 @@ export default function HomePage() {
         <div className="ww-hero-shade" aria-hidden="true" />
         <div className="ww-wrap ww-hero-copy">
           <h1 id="hero-title">Understanding Our Waterways</h1>
-          <p className="ww-hero-lead">Stream readings from Central Pennsylvania, collected by Penn State researchers.</p>
+          <p className="ww-hero-lead">How healthy are the streams of Central Pennsylvania? We wade in through the seasons to measure them, and share what we find.</p>
           <div className="ww-actions">
             <DashboardLink className="ww-button ww-button-large ww-button-light">Explore the Dashboard</DashboardLink>
             <Link href="/research" className="ww-button ww-button-large ww-button-ghost">About the Research</Link>
@@ -25,8 +25,8 @@ export default function HomePage() {
       <section className="ww-wrap ww-section ww-product" aria-labelledby="product-title">
         <header className="ww-section-head ww-section-head-split">
           <div>
-            <h2 id="product-title">Water Quality Dashboard</h2>
-            <p className="ww-section-lead">Sites, readings and trends, with every value reviewed before it is shown.</p>
+            <h2 id="product-title">See What We’ve Measured</h2>
+            <p className="ww-section-lead">Temperature, oxygen, nutrients and flow at each site we visit, checked by a researcher before it appears.</p>
             <PublicRecordLine />
           </div>
           <DashboardLink className="ww-button ww-button-large">Open the Dashboard</DashboardLink>
@@ -37,8 +37,8 @@ export default function HomePage() {
         <Photo id="streambank-stabilization" sizes="100vw" className="ww-feature-photo" />
         <div className="ww-feature-shade" aria-hidden="true" />
         <div className="ww-wrap ww-feature-copy">
-          <h2 id="why-title">Why Stream Health Matters</h2>
-          <p>What happens on the land ends up in the stream. Regular measurements show whether conservation work is paying off.</p>
+          <h2 id="why-title">Streams Remember the Land</h2>
+          <p>Fertilizer, road salt and loose soil all find their way into the water. Measuring it season after season shows which conservation efforts are actually working.</p>
           <p><Link href="/research" className="ww-text-link ww-text-link-light">Read about the research</Link></p>
         </div>
       </section>
@@ -46,7 +46,7 @@ export default function HomePage() {
       <section className="ww-wrap ww-section" aria-labelledby="gallery-title">
         <header className="ww-section-head ww-section-head-split">
           <div>
-            <h2 id="gallery-title">In the Field</h2>
+            <h2 id="gallery-title">From Our Site Visits</h2>
           </div>
           <Link href="/gallery" className="ww-button ww-button-large">View the Gallery</Link>
         </header>
@@ -64,7 +64,7 @@ export default function HomePage() {
       <section className="ww-wrap ww-section ww-cta" aria-labelledby="cta-title">
         <div className="ww-cta-copy">
           <h2 id="cta-title">For the Field Team</h2>
-          <p className="ww-section-lead">Collectors use the Watershed Watch app on iPhone and Android. It is available to the research team by invitation.</p>
+          <p className="ww-section-lead">Lab members record each visit on their phone, even where there’s no signal. The app is shared with the research team by invitation.</p>
           <div className="ww-actions">
             <Link href="/get-the-app" className="ww-button ww-button-large">Get the App</Link>
             <Link href="/how-it-works" className="ww-text-link">How It Works</Link>
