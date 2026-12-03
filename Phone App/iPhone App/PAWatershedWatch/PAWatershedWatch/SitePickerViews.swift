@@ -147,7 +147,20 @@ struct SelectSiteView: View {
             model.refreshSites()
             locator.start()
         }
+        .onChange(of: locator.location) { _, here in preselectSiteYouAreAt(here) }
         .onDisappear { locator.stop() }
+    }
+
+    /// Standing at a site: select it so Continue is one tap away. Only when nothing is chosen or typed
+    /// yet, and only within the site's own tolerance (at least 150 m for coarse first fixes). The
+    /// collector still confirms with Continue, and the field position is captured on the next step.
+    private func preselectSiteYouAreAt(_ here: CLLocation?) {
+        guard let here, selectedID == nil, searchText.isEmpty, here.horizontalAccuracy >= 0, here.horizontalAccuracy <= 100 else { return }
+        let nearest = model.selectableSites
+            .map { (site: $0, distance: $0.distance(from: here)) }
+            .min { $0.distance < $1.distance }
+        guard let nearest, nearest.distance <= max(nearest.site.toleranceMeters ?? 0, 150) else { return }
+        selectedID = nearest.site.id
     }
 
     /// Choosing a result closes the keyboard, so the selected site and Continue are immediately reachable.
