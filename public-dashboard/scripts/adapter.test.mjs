@@ -286,3 +286,25 @@ test('ORP is retired from charts and sediment is shown as not collected, never s
   const catalog = JSON.parse(readFileSync(new URL('../../config/production_measurement_catalog.json', import.meta.url)));
   assert.equal(catalog.measurements.find((m) => m.uiKey === 'totalSuspendedSolids').support, 'FEATURE_GATED');
 });
+
+test('network chart downloads keep values exact, dates sortable and formulas inert', async () => {
+  const { csvCell, isoDay, slug, toCsv, toneSteps } = await import('../components/dashboard/network-data.ts');
+  assert.equal(isoDay('2026-03-02T03:30:00Z'), '2026-03-01', 'Eastern calendar date, not UTC');
+  assert.equal(csvCell(12.3456789), '12.3456789');
+  assert.equal(csvCell('-3.5'), '-3.5', 'a negative number stays a number');
+  assert.equal(csvCell('=HYPERLINK("x")'), '"\'=HYPERLINK(""x"")"');
+  assert.equal(csvCell('@cmd'), "'@cmd");
+  assert.equal(csvCell('Sampling Site 1, upper'), '"Sampling Site 1, upper"');
+  assert.equal(toCsv(['Site', 'Value'], [['Sampling Site 1', 4.2]]), 'Site,Value\r\nSampling Site 1,4.2\r\n');
+  assert.equal(slug('Flow and chemistry / Nitrate (as N)'), 'flow-and-chemistry-nitrate-as-n');
+});
+
+test('chart sound: higher readings play higher, long gaps rest, one shared scale', async () => {
+  const { toneSteps } = await import('../components/dashboard/network-data.ts');
+  const day = 86_400_000;
+  const { steps, duration } = toneSteps([{ t: 0, value: 0 }, { t: 30 * day, value: 10 }, { t: 120 * day, value: 5 }], 0, 10);
+  assert.deepEqual(steps.map((s) => s.frequency), [220, 1244.51, null, 523.25]);
+  assert.ok(steps[1].frequency > steps[0].frequency);
+  assert.equal(duration, 0.62);
+  assert.equal(toneSteps([{ t: 0, value: 3 }], 3, 3).steps[0].frequency, 523.25, 'a flat scale plays the middle note');
+});

@@ -101,6 +101,7 @@ function AppBar({ session }: { session: ReviewerSession | null }) {
       {session ? (
         <div className="appbar-actions">
           <a className="btn" href="/my-observations">My observations</a>
+          {(session.role === 'QC_REVIEWER' || session.role === 'ADMIN') && <a className="btn" href="/calendar">Calendar</a>}
           {(session.role === 'QC_REVIEWER' || session.role === 'ADMIN') && <a className="btn" href="/import">Import spreadsheet</a>}
           {(session.role === 'QC_REVIEWER' || session.role === 'ADMIN') && <a className="btn" href="/export">Data export</a>}
           {session.role === 'ADMIN' && <a className="btn" href="/admin/access">Access requests</a>}

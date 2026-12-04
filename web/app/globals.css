@@ -2655,6 +2655,8 @@ textarea:disabled {
   }
 
   .app .appbar .signout {
+    /* Contains the visually hidden label, which otherwise widened the page at 375 px. */
+    position: relative;
     width: 34px;
     padding: 0;
     justify-content: center;

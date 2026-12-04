@@ -8,6 +8,8 @@ import { ScatterChart } from "./ScatterChart";
 import { SiteBarChart } from "./SiteBarChart";
 import { SiteTimeChart, type TimeSeries } from "./SiteTimeChart";
 import { CalciteIcon } from "./dashboard-utils";
+import { ListenButton, type ListenSeries } from "./ListenButton";
+import { isoDay, slug, toCsv } from "./network-data";
 
 export type NetworkChartsStatus = "loading" | "error" | "empty" | "ready";
 
@@ -85,6 +87,10 @@ function NetworkChartsReady({ records, sites }: { records: DashboardObservationR
   let headers: string[] = [];
   let rows: Array<Array<string | number>> = [];
   let legend = false;
+  // The download carries the published values with machine-friendly dates; the table rounds for reading.
+  let csvHeaders: string[] = [];
+  let csvRows: Array<Array<string | number>> = [];
+  let listen: ListenSeries[] = [];
 
   if (view === "time" && option?.parameter) {
     const param = option.parameter;
@@ -101,6 +107,9 @@ function NetworkChartsReady({ records, sites }: { records: DashboardObservationR
     legend = series.length > 1;
     headers = ["Site", "Date", withUnit(option)];
     rows = series.flatMap((s) => s.points.map((p) => [s.name, day(p.observedAt), p.value.toFixed(option.decimals)]));
+    csvHeaders = ["Site", "Date sampled", withUnit(option)];
+    csvRows = series.flatMap((s) => s.points.map((p) => [s.name, isoDay(p.observedAt), p.value]));
+    listen = series.filter((s) => !focus || s.siteId === focus).map((s) => ({ name: s.name, points: s.points }));
   } else if (view === "sites" && option?.parameter) {
     const medians = siteMedians(records, sites, option.parameter);
     const total = medians.reduce((sum, row) => sum + row.summary.count, 0);
@@ -108,6 +117,8 @@ function NetworkChartsReady({ records, sites }: { records: DashboardObservationR
     chart = <SiteBarChart rows={medians} option={option} />;
     headers = ["Site", "Median", "Range", "Samples"];
     rows = medians.map(({ site, summary: m }) => [site.name, formatValue(m.median, option.decimals, option.unit), formatRange(m, option.decimals, option.unit), m.count]);
+    csvHeaders = ["Site", `Median ${withUnit(option)}`, "Lowest", "Highest", "Samples"];
+    csvRows = medians.map(({ site, summary: m }) => [site.name, m.median, m.min, m.max, m.count]);
   } else if (view === "discharge" && flowOption?.parameter) {
     const points = pairedPoints(records, "discharge", flowOption.parameter);
     summary = `${sampleWord(points.length)} where both flow and ${flowOption.name} were measured. Each dot is one visit.`;
@@ -115,6 +126,8 @@ function NetworkChartsReady({ records, sites }: { records: DashboardObservationR
     legend = true;
     headers = ["Site", "Date", withUnit(dischargeOption), withUnit(flowOption)];
     rows = points.map((p) => [siteName(p.siteId), day(p.observedAt), p.x.toFixed(dischargeOption.decimals), p.y.toFixed(flowOption.decimals)]);
+    csvHeaders = ["Site", "Date sampled", withUnit(dischargeOption), withUnit(flowOption)];
+    csvRows = points.map((p) => [siteName(p.siteId), isoDay(p.observedAt), p.x, p.y]);
   } else if (view === "tempdo") {
     const points = pairedPoints(records, "waterTemperature", "dissolvedOxygen");
     summary = points.length ? `${sampleWord(points.length)} with both readings. Colder water usually holds more oxygen.` : "No visit has both readings yet.";
@@ -122,7 +135,19 @@ function NetworkChartsReady({ records, sites }: { records: DashboardObservationR
     legend = points.length > 0;
     headers = ["Site", "Date", withUnit(temperatureOption), withUnit(dissolvedOxygenOption)];
     rows = points.map((p) => [siteName(p.siteId), day(p.observedAt), p.x.toFixed(temperatureOption.decimals), p.y.toFixed(dissolvedOxygenOption.decimals)]);
+    csvHeaders = ["Site", "Date sampled", withUnit(temperatureOption), withUnit(dissolvedOxygenOption)];
+    csvRows = points.map((p) => [siteName(p.siteId), isoDay(p.observedAt), p.x, p.y]);
   }
+
+  const viewLabel = VIEWS.find((v) => v.id === view)?.label ?? "chart";
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([toCsv(csvHeaders, csvRows)], { type: "text/csv;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `watershed-watch-${slug(viewLabel)}${chosen && view !== "tempdo" ? `-${slug(chosen.label)}` : ""}.csv`;
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   return (
     <div className="network-chart-workspace">
@@ -143,6 +168,14 @@ function NetworkChartsReady({ records, sites }: { records: DashboardObservationR
             <button type="button" aria-pressed={mode === "chart"} onClick={() => setMode("chart")}>Chart</button>
             <button type="button" aria-pressed={mode === "table"} onClick={() => setMode("table")}>Table</button>
           </div>
+          {view === "time" && mode === "chart" && option ? (
+            <ListenButton series={listen} label={focus ? `${option.name} at ${siteName(focus)}` : `${option.name} at every site`} />
+          ) : null}
+          {csvRows.length > 0 ? (
+            <button type="button" className="network-action" onClick={download} title="Published values with dates as YYYY-MM-DD">
+              Download CSV
+            </button>
+          ) : null}
         </div>
       </div>
       <div className="network-subline">

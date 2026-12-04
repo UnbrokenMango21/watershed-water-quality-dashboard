@@ -293,6 +293,26 @@ export async function fetchSiteHistory(siteId: string): Promise<SiteHistoryResul
   return { siteId: filter.value, site, records, truncated };
 }
 
+/**
+ * Submission documents and the site catalog for the sampling calendar. Submission documents only:
+ * no revisions or measurements are read, so the calendar stays light as the record grows.
+ */
+export async function fetchVisitCalendarData(): Promise<{ submissions: SubmissionDoc[]; sites: SiteDoc[]; truncated: boolean }> {
+  const db = clientDb();
+  const [siteSnapshot, { docs, truncated }] = await Promise.all([
+    getDocs(collection(db, 'siteCatalog')),
+    pageSubmissions(db, [], { pageSize: 200, max: 20_000 }),
+  ]);
+  return {
+    sites: siteSnapshot.docs.map(d => ({ ...(d.data() as object), site_id: d.id }) as SiteDoc),
+    submissions: docs.map(d => {
+      const data = { ...(d.data() as object) } as SubmissionDoc;
+      return { ...data, submission_id: data.submission_id ?? d.id };
+    }),
+    truncated,
+  };
+}
+
 export interface ExportProgress {
   phase: 'submissions' | 'records';
   loaded: number;

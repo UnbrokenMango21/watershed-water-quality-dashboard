@@ -16,8 +16,16 @@ export const metadata: Metadata = {
   description:
     "Water quality readings from Central Pennsylvania streams, collected in the field and reviewed by a person before they are published.",
   applicationName: "Watershed Watch",
-  icons: { icon: "/brand/watershed-watch-mark.svg" },
+  icons: { icon: "/brand/watershed-watch-mark.svg", apple: "/apple-touch-icon.png" },
   robots: { index: true, follow: true },
+  // Link previews (Slack, Messages, social). No og:title here, so each page's own title is used.
+  openGraph: {
+    type: "website",
+    siteName: "Watershed Watch",
+    locale: "en_US",
+    images: [{ url: "/og/watershed-watch.jpg", width: 1200, height: 630, alt: "Watershed Watch over a Central Pennsylvania stream valley" }],
+  },
+  twitter: { card: "summary_large_image", images: ["/og/watershed-watch.jpg"] },
 };
 
 export const viewport: Viewport = { themeColor: "#F6F3EC" };
