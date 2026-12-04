@@ -18,9 +18,18 @@ const plexMono = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://review.watershedwatch.app'),
   title: 'Watershed Watch | Quality Review',
-  description: 'Quality-control review interface for Central PA Watershed field observations.',
-  icons: { icon: '/brand/pww-mark-master.svg' },
+  description: 'Private quality review for the Watershed Watch research team.',
+  icons: { icon: '/brand/pww-mark-master.svg', apple: '/apple-touch-icon.png' },
+  // The console is private: its preview shows only the name, never data.
+  robots: { index: false, follow: false },
+  openGraph: {
+    type: 'website',
+    siteName: 'Watershed Watch',
+    images: [{ url: '/og/review.png', width: 1200, height: 630, alt: 'Watershed Watch Review' }],
+  },
+  twitter: { card: 'summary_large_image', images: ['/og/review.png'] },
 };
 
 export const viewport: Viewport = {

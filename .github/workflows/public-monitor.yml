@@ -1,0 +1,35 @@
+name: Public safety and uptime
+
+# Every 6 hours, check anonymously that each public ArcGIS view exposes exactly the allowlisted
+# fields with Query only, and that the website, dashboard and review console answer. A failure
+# fails the run, and GitHub emails the repository owner. No secrets are used.
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/ops/public_monitor.mjs'
+      - 'config/arcgis_publication_schema.json'
+      - 'config/arcgis_resources.json'
+      - '.github/workflows/public-monitor.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: Public views match the allowlist and sites answer
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.x'
+      - run: node --test tests/publication/public_monitor.test.mjs
+      - run: node scripts/ops/public_monitor.mjs

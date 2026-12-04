@@ -21,6 +21,7 @@ import { Icon, type IconName } from '@/components/icons';
 import SampleLocationMap from '@/components/SampleLocationMap';
 import ReviewActions from '@/components/ReviewActions';
 import DiscussionPanel from '@/components/DiscussionPanel';
+import { ReadingContextCell, RevisionCompare, useSiteContext, type SiteContextState } from '@/components/ReviewContext';
 import {
   Badge,
   Disclosure,
@@ -133,7 +134,7 @@ function CopyLinkButton() {
  * Entered and canonical readings on equal typographic footing, so the reviewer
  * can check the stored conversion at a glance instead of parsing a sentence.
  */
-function Temperature({ revision }: { revision: RevisionDoc | null }) {
+function Temperature({ revision, context }: { revision: RevisionDoc | null; context: SiteContextState }) {
   if (!revision || revision.temp_entered_value == null || !revision.temp_entered_unit) {
     return <p className="muted">No water temperature was recorded on this revision.</p>;
   }
@@ -177,11 +178,15 @@ function Temperature({ revision }: { revision: RevisionDoc | null }) {
           Both readings are stored exactly as submitted.
         </span>
       </p>
+      <div className="temp-context">
+        <span className="temp-context-label">At this site</span>
+        <ReadingContextCell state={context} code="WATER_TEMP_C" unit="degC" value={revision.temp_c} label="Water temperature" collectedAt={revision.collected_at} />
+      </div>
     </div>
   );
 }
 
-function MeasurementsTable({ measurements }: { measurements: MeasurementDoc[] }) {
+function MeasurementsTable({ measurements, context, collectedAt }: { measurements: MeasurementDoc[]; context: SiteContextState; collectedAt: unknown }) {
   if (measurements.length === 0) {
     return (
       <div className="panel-body">
@@ -203,6 +208,7 @@ function MeasurementsTable({ measurements }: { measurements: MeasurementDoc[] })
             <th scope="col">Canonical</th>
             <th scope="col">Analysis, method &amp; instrument</th>
             <th scope="col">Analyzed</th>
+            <th scope="col">At this site</th>
           </tr>
         </thead>
         <tbody>
@@ -266,10 +272,20 @@ function MeasurementsTable({ measurements }: { measurements: MeasurementDoc[] })
                       {measurement.analyzed_at ? null : ' (entered)'}
                     </span>
                   </td>
+                  <td data-label="At this site">
+                    <ReadingContextCell
+                      state={context}
+                      code={measurement.parameter_code}
+                      unit={measurement.unit_code}
+                      value={measurement.value}
+                      label={formatText(measurement.display_name ?? measurement.parameter_code)}
+                      collectedAt={collectedAt}
+                    />
+                  </td>
                 </tr>
                 {measurement.field_exception_reason ? (
                   <tr className="note-row">
-                    <td colSpan={5}>
+                    <td colSpan={6}>
                       <span className="note-body">
                         <Icon name="notes" size={13} />
                         <span>
@@ -281,7 +297,7 @@ function MeasurementsTable({ measurements }: { measurements: MeasurementDoc[] })
                 ) : null}
                 {measurement.notes ? (
                   <tr className="note-row">
-                    <td colSpan={5}>
+                    <td colSpan={6}>
                       <span className="note-body">
                         <Icon name="notes" size={13} />
                         <span>{measurement.notes}</span>
@@ -472,6 +488,8 @@ export default function RecordView({ detail, user }: { detail: SubmissionDetail;
   const validation = currentRevision?.validation ?? null;
   const reviewerNames = usePersonNames([submission.reviewer_user_id]);
   const reviewerName = submission.reviewer_user_id ? reviewerNames[submission.reviewer_user_id] : undefined;
+  const siteContext = useSiteContext(submission.site_id, submission.submission_id);
+  const submittedRevisions = revisions.filter((r) => r.revision_status === 'SUBMITTED').length;
 
   const counts = splitCounts(
     validation?.warning_flag_count ?? submission.warning_flag_count,
@@ -697,7 +715,7 @@ export default function RecordView({ detail, user }: { detail: SubmissionDetail;
       <div className="record-body">
         <main className="record-main">
           <Panel title="Water temperature" icon="thermometer">
-            <Temperature revision={currentRevision} />
+            <Temperature revision={currentRevision} context={siteContext} />
           </Panel>
 
           <Panel
@@ -710,7 +728,7 @@ export default function RecordView({ detail, user }: { detail: SubmissionDetail;
                 : undefined
             }
           >
-            <MeasurementsTable measurements={measurements} />
+            <MeasurementsTable measurements={measurements} context={siteContext} collectedAt={currentRevision?.collected_at} />
           </Panel>
 
           <Panel
@@ -806,6 +824,20 @@ export default function RecordView({ detail, user }: { detail: SubmissionDetail;
               </table>
             </div>
           </Panel>
+
+          {submittedRevisions > 1 ? (
+            <Panel title="Compare revisions" icon="layers" flush note="Changes are marked">
+              {siteContext.status === 'ready' && siteContext.ownRevisions.length > 1 ? (
+                <RevisionCompare revisions={siteContext.ownRevisions} currentRevisionId={submission.current_revision_id} />
+              ) : (
+                <div className="panel-body">
+                  <p className="muted">
+                    {siteContext.status === 'loading' ? 'Loading both revisions…' : 'The revisions could not be loaded for comparison.'}
+                  </p>
+                </div>
+              )}
+            </Panel>
+          ) : null}
 
           <Panel
             title="Audit history"

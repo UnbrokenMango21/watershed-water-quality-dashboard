@@ -20,6 +20,7 @@ export function SiteFooter() {
         <nav aria-label="Policies" className="ww-footer-nav">
           <Link href="/privacy">Privacy</Link>
           <Link href="/accessibility">Accessibility</Link>
+          <Link href="/support">Support</Link>
         </nav>
         <div className="ww-footer-credits">
           <p>Photographs from the research group’s field work. Screenshot captions say whether they show a test record or published readings. Watershed Watch is an independent project site and is not the official website of Penn State or the WaQuM Lab.</p>
