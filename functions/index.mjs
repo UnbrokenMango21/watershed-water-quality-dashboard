@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, GeoPoint, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { defineBoolean, defineSecret, defineString } from 'firebase-functions/params';
 import { onDocumentUpdated } from 'firebase-functions/v2/firestore';
@@ -9,6 +9,7 @@ import { DisplayNameError, updateOwnDisplayName } from '../profile/display_name.
 import { proposeCoordinates, decideCoordinates } from '../profile/coordinate_proposals.mjs';
 import { AccessError, initializeMembership, requestReviewerAccess, decideReviewerAccess } from '../profile/access.mjs';
 import { postSubmissionMessage } from '../profile/discussion.mjs';
+import { runWorkbookImport } from '../profile/workbook_import.mjs';
 import { AccountDeletionError, deleteOwnAccount } from '../profile/account_deletion.mjs';
 import { publishApprovedSubmission, shouldHandleApprovalEvent } from '../publication/orchestrator.mjs';
 import { runValidationForSubmission } from '../validation/orchestrator.mjs';
@@ -127,6 +128,27 @@ export const decideReviewerMembership = membershipCallable(decideReviewerAccess)
 export const proposeSiteCoordinates = membershipCallable(proposeCoordinates);
 export const decideSiteCoordinates = membershipCallable(decideCoordinates);
 export const sendSubmissionMessage = membershipCallable(postSubmissionMessage);
+
+// Spreadsheet upload from the review console (profile/workbook_import.mjs). Inspect and check write
+// nothing; apply re-checks every row on the server and writes only when all of them pass.
+export const importWorkbook = onCall({ region: 'us-east4', maxInstances: 2, timeoutSeconds: 540, memory: '1GiB' }, async request => {
+  if (!request.auth?.uid) throw new HttpsError('unauthenticated', 'Sign in to continue.');
+  const bearer = /^Bearer\s+(.+)$/i.exec(request.rawRequest.headers.authorization ?? '');
+  if (!bearer) throw new HttpsError('unauthenticated', 'Sign in again to continue.');
+  let token;
+  try { token = await getAuth().verifyIdToken(bearer[1], true); } catch { throw new HttpsError('unauthenticated', 'Sign in again to continue.'); }
+  if (token.uid !== request.auth.uid) throw new HttpsError('unauthenticated', 'Sign in again to continue.');
+  try {
+    return await runWorkbookImport({
+      db: getFirestore(), auth: getAuth(), uid: token.uid, data: request.data, Timestamp, GeoPoint, runValidationForSubmission,
+    });
+  } catch (error) {
+    if (error instanceof AccessError) throw new HttpsError(error.code, error.message);
+    if (error instanceof HttpsError) throw error;
+    logger.error('Workbook import failed', { mode: request.data?.mode ?? null, message: String(error?.message ?? error).slice(0, 300) });
+    throw new HttpsError('internal', 'The import could not be completed. Nothing partial is reported as done; check the batch in All history.');
+  }
+});
 
 // Self-service account deletion: the UID and role come only from a freshly verified, non-revoked
 // ID token. Submitted science is retained with personal attribution removed (profile/account_deletion.mjs).

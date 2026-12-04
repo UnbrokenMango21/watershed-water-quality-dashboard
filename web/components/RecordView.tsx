@@ -470,6 +470,8 @@ function AuditTimeline({ audit }: { audit: AuditDoc[] }) {
 export default function RecordView({ detail, user }: { detail: SubmissionDetail; user: User }) {
   const { submission, site, currentRevision, measurements, flags, attachments, revisions, audit } = detail;
   const validation = currentRevision?.validation ?? null;
+  const reviewerNames = usePersonNames([submission.reviewer_user_id]);
+  const reviewerName = submission.reviewer_user_id ? reviewerNames[submission.reviewer_user_id] : undefined;
 
   const counts = splitCounts(
     validation?.warning_flag_count ?? submission.warning_flag_count,
@@ -480,7 +482,7 @@ export default function RecordView({ detail, user }: { detail: SubmissionDetail;
 
   const blocking = validation?.blocking;
   const siteTitle = site?.site_name_display ?? submission.site_id ?? 'Submission';
-  const context = [site?.site_code, site?.county ? `${site.county} County` : null, site?.watershed_name ?? null].filter(
+  const context = [site?.watershed_name ? `${site.watershed_name} watershed` : null, site?.county ? `${site.county} County` : null, site?.site_code ? `site code ${site.site_code}` : null].filter(
     (part): part is string => Boolean(part && String(part).trim().length > 0),
   );
 
@@ -517,7 +519,7 @@ export default function RecordView({ detail, user }: { detail: SubmissionDetail;
             )}
           </div>
           {context.length > 0 ? (
-            <p className="record-sub">{context.join(', ')}</p>
+            <p className="record-sub">{context.join(' · ')}</p>
           ) : null}
           {submission.site_id ? (
             <p className="record-sub record-site-link">
@@ -922,10 +924,15 @@ export default function RecordView({ detail, user }: { detail: SubmissionDetail;
               </KV>
               <KV label="Decided">{formatEastern(submission.reviewed_at)}</KV>
               <KV label="Reviewer">
-                <Uuid value={submission.reviewer_user_id} label="Reviewer user ID" chars={16} />
+                {reviewerName ? <span title={submission.reviewer_user_id ?? undefined}>{reviewerName}</span> : <Uuid value={submission.reviewer_user_id} label="Reviewer user ID" chars={16} />}
               </KV>
               <KV label="Reviewed revision">
-                <Uuid value={submission.reviewed_revision_id} label="Reviewed revision ID" chars={16} />
+                {(() => {
+                  const reviewed = revisions.find((r) => r.revision_id === submission.reviewed_revision_id);
+                  return reviewed?.revision_no != null
+                    ? <span title={submission.reviewed_revision_id ?? undefined}>Revision {reviewed.revision_no}</span>
+                    : <Uuid value={submission.reviewed_revision_id} label="Reviewed revision ID" chars={16} />;
+                })()}
               </KV>
               <KV label="Comment">
                 {submission.review_comment ? submission.review_comment : <span className="faint">No comment</span>}

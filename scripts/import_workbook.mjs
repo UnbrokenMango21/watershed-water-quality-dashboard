@@ -4,7 +4,8 @@
 // Default is a dry run that writes nothing and prints every problem. Writing needs --apply plus
 // --live-dev (or the emulator). Site definitions come from a private JSON file kept outside Git
 // (site names can identify landowners). Re-running is safe: document IDs are deterministic and
-// existing submissions are never overwritten.
+// existing submissions are never overwritten. The review console's upload page runs the same
+// engine and writer (profile/workbook_import.mjs).
 //
 //   node scripts/import_workbook.mjs --file data.xlsx --sites sites.private.json \
 //     --nitrate-basis mg-no3-l --phosphate-basis mg-po4-l --importer-email you@psu.edu \
@@ -13,9 +14,9 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import ExcelJS from 'exceljs';
 
-import { buildImportPlan, COLUMN_SPECS, normalizeHeader, parseCell } from './lib/workbookImport.mjs';
+import { buildImportPlan } from './lib/workbookImport.mjs';
+import { applyImportPlan, batchIdFor, belowDetectionFromBuffer, rowsFromBuffer } from '../workbook/io.mjs';
 
 const DEV_PROJECT_ID = 'central-pa-watershed-dev';
 const args = process.argv.slice(2);
@@ -29,81 +30,20 @@ if (!file || !sitesFile) {
   process.exit(2);
 }
 
-function cellValue(v) {
-  if (v == null) return null;
-  if (v instanceof Date) return v;
-  if (typeof v === 'object') {
-    if ('result' in v) return cellValue(v.result);
-    if ('richText' in v) return v.richText.map((t) => t.text).join('');
-    if ('text' in v) return v.text;
-    return null;
-  }
-  return v;
-}
-
-async function readRows(path, sheetName) {
-  if (path.toLowerCase().endsWith('.csv')) {
-    const text = readFileSync(path, 'utf8');
-    return { sheet: 'CSV', rows: text.split(/\r?\n/).filter((l) => l.trim()).map((line) => {
-      const out = []; let cur = ''; let q = false;
-      for (let i = 0; i < line.length; i += 1) {
-        const ch = line[i];
-        if (q) { if (ch === '"' && line[i + 1] === '"') { cur += '"'; i += 1; } else if (ch === '"') q = false; else cur += ch; }
-        else if (ch === '"') q = true; else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch;
-      }
-      out.push(cur);
-      return out.map((c) => (c === '' ? null : c));
-    }) };
-  }
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.readFile(path);
-  const ws = sheetName ? wb.getWorksheet(sheetName) : wb.worksheets[0];
-  if (!ws) throw new Error(`Sheet "${sheetName}" not found`);
-  const rows = [];
-  ws.eachRow({ includeEmpty: true }, (row, n) => {
-    const vals = []; for (let c = 1; c <= ws.columnCount; c += 1) vals.push(cellValue(row.getCell(c).value));
-    rows[n - 1] = vals;
-  });
-  return { sheet: ws.name, rows: rows.map((r) => r ?? []) };
-}
-
 // Per-site sheets (named by workbook site ID) still say "BDL" where the single sheet went blank.
 async function readBelowDetection(path, sites) {
-  const map = new Map();
-  if (!path) return map;
+  if (!path) return new Map();
   if (path.endsWith('.json')) {
     // {"site-id|yyyy-mm-dd": ["PARAMETER_CODE", ...]} exported from the per-site sheets.
-    for (const [k, v] of Object.entries(JSON.parse(readFileSync(path, 'utf8')))) map.set(k, new Set(v));
-    return map;
+    return new Map(Object.entries(JSON.parse(readFileSync(path, 'utf8'))).map(([k, v]) => [k, new Set(v)]));
   }
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.readFile(path);
-  for (const site of sites) {
-    const ws = wb.getWorksheet(String(site.workbook_site_id));
-    if (!ws) continue;
-    const header = [];
-    ws.getRow(1).eachCell({ includeEmpty: true }, (cell, c) => { header[c] = normalizeHeader(cellValue(cell.value)); });
-    ws.eachRow((row, n) => {
-      if (n === 1) return;
-      const date = cellValue(row.getCell(1).value);
-      if (!(date instanceof Date)) return;
-      row.eachCell((cell, c) => {
-        if (parseCell(cellValue(cell.value)).state !== 'below_detection') return;
-        const spec = COLUMN_SPECS.find((s) => s.kind === 'measurement' && s.match.includes(header[c]));
-        if (!spec) return;
-        const key = `${site.site_id}|${date.toISOString().slice(0, 10)}`;
-        if (!map.has(key)) map.set(key, new Set());
-        map.get(key).add(spec.parameter);
-      });
-    });
-  }
-  return map;
+  return belowDetectionFromBuffer(readFileSync(path), sites);
 }
 
 const sites = JSON.parse(readFileSync(sitesFile, 'utf8'));
 const fileBuf = readFileSync(file);
 const fileSha256 = createHash('sha256').update(fileBuf).digest('hex');
-const { sheet, rows } = await readRows(file, opt('--sheet'));
+const { sheet, rows } = await rowsFromBuffer(fileBuf, file, opt('--sheet'));
 const belowDetection = await readBelowDetection(opt('--bdl-file'), sites);
 
 const applySites = flag('--apply-sites');
@@ -153,13 +93,6 @@ for (const e of plan.errors) console.log(`ERROR ${e}`);
 if (plan.errors.length) { console.log('Nothing written. Fix the errors above and run again.'); process.exit(1); }
 if (flag('--show')) console.log(JSON.stringify(plan.records.slice(0, Number(opt('--show')) || 1), null, 2));
 
-const toFs = (v) => {
-  if (v instanceof Date) return Timestamp.fromDate(v);
-  if (Array.isArray(v)) return v.map(toFs);
-  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, toFs(x)]));
-  return v;
-};
-
 if (applySites) {
   for (const s of sites) {
     const doc = {
@@ -179,12 +112,7 @@ if (applySites) {
 if (!apply) { console.log(applySites ? 'Sites written. Observations not written (no --apply).' : 'Dry run: nothing written.'); process.exit(0); }
 
 const { runValidationForSubmission } = await import('../validation/orchestrator.mjs');
-const batchId = `wb-${fileSha256.slice(0, 16)}`;
-await db.collection('importBatches').doc(batchId).set(toFs({
-  batch_id: batchId, kind: 'SUPERVISOR_WORKBOOK', file_name: basename(file), file_sha256: fileSha256, sheet,
-  importer_user_id: importerUid, collector_attribution: collectorId, created_at: now, rows: plan.summary.rows, records: plan.records.length,
-  schema_version: '0.2.0',
-}), { merge: true });
+const batchId = batchIdFor(fileSha256);
 
 if (flag('--replace-batch')) {
   // Removes this batch's earlier copies only while nobody has reviewed them yet.
@@ -195,20 +123,9 @@ if (flag('--replace-batch')) {
   console.log(`Removed ${old.size} unreviewed records from the earlier run of this batch.`);
 }
 
-let created = 0; let skipped = 0;
-for (const r of plan.records) {
-  const subRef = db.collection('submissions').doc(r.submission.submission_id);
-  if ((await subRef.get()).exists) { skipped += 1; continue; }
-  const revRef = subRef.collection('revisions').doc(r.revision.revision_id);
-  const batch = db.batch();
-  batch.create(subRef, toFs({ ...r.submission, import_batch_id: batchId }));
-  batch.create(revRef, toFs({ ...r.revision, location: new GeoPoint(r.revision.latitude, r.revision.longitude) }));
-  for (const m of r.measurements) batch.create(revRef.collection('measurements').doc(m.measurement_id), toFs({ ...m, entered_at: r.revision.collected_at }));
-  await batch.commit();
-  await runValidationForSubmission({ db, Timestamp, submissionId: r.submission.submission_id, now: new Date() });
-  const after = (await subRef.get()).data();
-  console.log(`${r.siteId} ${r.day} -> ${after.status}`);
-  created += 1;
-}
-console.log(`Created ${created}, already present ${skipped}. Batch ${batchId}.`);
+const result = await applyImportPlan({
+  db, Timestamp, GeoPoint, plan, fileName: basename(file), fileSha256, sheet, importerUid, collectorId, now, runValidationForSubmission,
+  onRecord: (r, status) => console.log(`${r.siteId} ${r.day} -> ${status}`),
+});
+console.log(`Created ${result.created}, already present ${result.skipped}. Batch ${result.batchId}.`);
 process.exit(0);

@@ -1,0 +1,120 @@
+// Reading workbooks and writing an import plan. Shared by the command-line import
+// (scripts/import_workbook.mjs) and the review console's upload (profile/workbook_import.mjs, deployed with functions),
+// so both paths parse cells and write documents in exactly the same way.
+
+import ExcelJS from 'exceljs';
+import { COLUMN_SPECS, normalizeHeader, parseCell } from './engine.mjs';
+
+export function cellValue(v) {
+  if (v == null) return null;
+  if (v instanceof Date) return v;
+  if (typeof v === 'object') {
+    if ('result' in v) return cellValue(v.result);
+    if ('richText' in v) return v.richText.map((t) => t.text).join('');
+    if ('text' in v) return v.text;
+    return null;
+  }
+  return v;
+}
+
+export function rowsFromCsvText(text) {
+  return text.split(/\r?\n/).filter((l) => l.trim()).map((line) => {
+    const out = []; let cur = ''; let q = false;
+    for (let i = 0; i < line.length; i += 1) {
+      const ch = line[i];
+      if (q) { if (ch === '"' && line[i + 1] === '"') { cur += '"'; i += 1; } else if (ch === '"') q = false; else cur += ch; }
+      else if (ch === '"') q = true; else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch;
+    }
+    out.push(cur);
+    return out.map((c) => (c === '' ? null : c));
+  });
+}
+
+/** Rows of one sheet (the first by default). CSV files have a single sheet named "CSV". */
+export async function rowsFromBuffer(buffer, fileName, sheetName) {
+  if (String(fileName).toLowerCase().endsWith('.csv')) {
+    return { sheet: 'CSV', sheets: ['CSV'], rows: rowsFromCsvText(Buffer.from(buffer).toString('utf8')) };
+  }
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buffer);
+  const ws = sheetName ? wb.getWorksheet(sheetName) : wb.worksheets[0];
+  if (!ws) throw new Error(`Sheet "${sheetName}" not found`);
+  const rows = [];
+  ws.eachRow({ includeEmpty: true }, (row, n) => {
+    const vals = []; for (let c = 1; c <= ws.columnCount; c += 1) vals.push(cellValue(row.getCell(c).value));
+    rows[n - 1] = vals;
+  });
+  return { sheet: ws.name, sheets: wb.worksheets.map((w) => w.name), rows: rows.map((r) => r ?? []) };
+}
+
+/**
+ * Per-site sheets (named by workbook site ID) still say "BDL" where the single sheet went blank.
+ * Returns Map("site-id|yyyy-mm-dd" -> Set(parameter codes)).
+ */
+export async function belowDetectionFromBuffer(buffer, sites) {
+  const map = new Map();
+  if (!buffer) return map;
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buffer);
+  for (const site of sites) {
+    const ws = wb.getWorksheet(String(site.workbook_site_id));
+    if (!ws) continue;
+    const header = [];
+    ws.getRow(1).eachCell({ includeEmpty: true }, (cell, c) => { header[c] = normalizeHeader(cellValue(cell.value)); });
+    ws.eachRow((row, n) => {
+      if (n === 1) return;
+      const date = cellValue(row.getCell(1).value);
+      if (!(date instanceof Date)) return;
+      row.eachCell((cell, c) => {
+        if (parseCell(cellValue(cell.value)).state !== 'below_detection') return;
+        const spec = COLUMN_SPECS.find((s) => s.kind === 'measurement' && s.match.includes(header[c]));
+        if (!spec) return;
+        const key = `${site.site_id}|${date.toISOString().slice(0, 10)}`;
+        if (!map.has(key)) map.set(key, new Set());
+        map.get(key).add(spec.parameter);
+      });
+    });
+  }
+  return map;
+}
+
+export const batchIdFor = (fileSha256) => `wb-${fileSha256.slice(0, 16)}`;
+
+/**
+ * Writes a checked plan: one batch record, then each submission with its revision and measurements,
+ * then server validation. Existing submissions (same deterministic ID) are skipped, never overwritten.
+ */
+export async function applyImportPlan({ db, Timestamp, GeoPoint, plan, fileName, fileSha256, sheet, importerUid, collectorId, now, runValidationForSubmission, onRecord = () => {} }) {
+  if (plan.errors.length) throw new Error('The plan has errors; nothing was written.');
+  const toFs = (v) => {
+    if (v instanceof Date) return Timestamp.fromDate(v);
+    if (Array.isArray(v)) return v.map(toFs);
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, toFs(x)]));
+    return v;
+  };
+  const batchId = batchIdFor(fileSha256);
+  await db.collection('importBatches').doc(batchId).set(toFs({
+    batch_id: batchId, kind: 'SUPERVISOR_WORKBOOK', file_name: fileName, file_sha256: fileSha256, sheet,
+    importer_user_id: importerUid, collector_attribution: collectorId, created_at: now, rows: plan.summary.rows, records: plan.records.length,
+    schema_version: '0.2.0',
+  }), { merge: true });
+
+  let created = 0; let skipped = 0;
+  const statuses = {};
+  for (const r of plan.records) {
+    const subRef = db.collection('submissions').doc(r.submission.submission_id);
+    if ((await subRef.get()).exists) { skipped += 1; continue; }
+    const revRef = subRef.collection('revisions').doc(r.revision.revision_id);
+    const batch = db.batch();
+    batch.create(subRef, toFs({ ...r.submission, import_batch_id: batchId }));
+    batch.create(revRef, toFs({ ...r.revision, location: new GeoPoint(r.revision.latitude, r.revision.longitude) }));
+    for (const m of r.measurements) batch.create(revRef.collection('measurements').doc(m.measurement_id), toFs({ ...m, entered_at: r.revision.collected_at }));
+    await batch.commit();
+    await runValidationForSubmission({ db, Timestamp, submissionId: r.submission.submission_id, now: new Date() });
+    const status = (await subRef.get()).get('status') ?? 'UNKNOWN';
+    statuses[status] = (statuses[status] ?? 0) + 1;
+    onRecord(r, status);
+    created += 1;
+  }
+  return { batchId, created, skipped, statuses };
+}
