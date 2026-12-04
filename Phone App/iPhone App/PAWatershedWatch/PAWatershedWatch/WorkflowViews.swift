@@ -2,76 +2,125 @@
 import SwiftUI
 import UIKit
 
+/// Field GPS. Listens continuously for a short window and keeps the best fix, instead of taking
+/// one reading: the first fix iOS returns is often coarse (Wi-Fi or cell) or cached, and a single
+/// `requestLocation()` call never improves on it. Interim fixes are published so the collector
+/// sees the accuracy improve; listening stops at the target accuracy or when the window ends.
 @MainActor
 final class LocationPermissionRequester: NSObject, ObservableObject, CLLocationManagerDelegate {
+    /// Accuracy that counts as a good field fix, in meters (matches the ±20 m target in the UI).
+    static let targetAccuracy: CLLocationAccuracy = 20
+    /// How long to keep improving a fix before settling for the best one.
+    static let window: Duration = .seconds(25)
+    /// Fixes older than this are cached positions from earlier and are skipped, not treated as errors.
+    static let maxAge: TimeInterval = 15
+
     @Published private(set) var status: CLAuthorizationStatus
     @Published private(set) var location: CLLocation?
     @Published private(set) var failureMessage: String?
     @Published private(set) var isApproximate = false
+    @Published private(set) var isLocating = false
     private let manager = CLLocationManager()
-    private var requestID: UUID?
+    private var sessionID: UUID?
+    private var sessionStart = Date.distantPast
 
     override init() {
         status = manager.authorizationStatus
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyBest
+        manager.distanceFilter = kCLDistanceFilterNone
+        manager.activityType = .otherNavigation
+        isApproximate = manager.accuracyAuthorization == .reducedAccuracy
     }
 
     func request() {
         status = manager.authorizationStatus
         switch status {
-        case .notDetermined: manager.requestWhenInUseAuthorization()
+        case .notDetermined:
+            isLocating = true
+            manager.requestWhenInUseAuthorization()
         case .authorizedAlways, .authorizedWhenInUse: acquire()
         case .denied, .restricted: failureMessage = "Location access is denied."
         @unknown default: failureMessage = "Location is unavailable."
         }
     }
 
+    /// Stops listening (for example when the screen closes). The best fix so far is kept.
+    func stop() {
+        sessionID = nil
+        isLocating = false
+        manager.stopUpdatingLocation()
+    }
+
     // CLLocationManagerDelegate's requirements are nonisolated in CoreLocation (callbacks can
-    // arrive off the main thread), so a @MainActor conformance cannot satisfy them directly -
-    // each method must itself be nonisolated and hop back to the main actor to touch @Published
-    // state.
+    // arrive off the main thread), so each method is nonisolated and hops to the main actor.
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         let status = manager.authorizationStatus
         let isApproximate = manager.accuracyAuthorization == .reducedAccuracy
         Task { @MainActor in
+            let changed = status != self.status
             self.status = status
             self.isApproximate = isApproximate
-            if status == .authorizedAlways || status == .authorizedWhenInUse { self.acquire() }
-            if status == .denied || status == .restricted { self.failureMessage = "Location access is denied." }
+            switch status {
+            case .authorizedAlways, .authorizedWhenInUse:
+                // Start once when permission is first granted; an explicit request() starts later sessions.
+                if changed || self.isLocating, self.sessionID == nil { self.acquire() }
+            case .denied, .restricted:
+                self.stop()
+                self.failureMessage = "Location access is denied."
+            default: break
+            }
         }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let value = locations.last, value.horizontalAccuracy >= 0,
-              abs(value.timestamp.timeIntervalSinceNow) <= 30
-        else {
-            Task { @MainActor in self.failureMessage = "The location reading was stale. Reacquire GPS." }
-            return
-        }
-        Task { @MainActor in
-            self.requestID = nil; self.failureMessage = nil; self.location = value
-        }
+        Task { @MainActor in self.consider(locations) }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        let message = (error as? CLError)?.code == .locationUnknown
-            ? "A field position is not available yet. Reacquire GPS in an open area."
-            : "The device could not acquire a field position."
+        let code = (error as? CLError)?.code
         Task { @MainActor in
-            self.requestID = nil
-            self.failureMessage = message
+            // locationUnknown is transient: CoreLocation keeps trying, so keep listening.
+            guard code != .locationUnknown else { return }
+            self.stop()
+            self.failureMessage = code == .denied ? "Location access is denied." : "The device could not acquire a field position."
         }
     }
 
+    private func consider(_ locations: [CLLocation]) {
+        guard sessionID != nil else { return }
+        let fresh = locations.filter {
+            $0.horizontalAccuracy >= 0 && $0.timestamp >= sessionStart.addingTimeInterval(-Self.maxAge)
+                && abs($0.timestamp.timeIntervalSinceNow) <= Self.maxAge
+        }
+        guard let best = fresh.min(by: { $0.horizontalAccuracy < $1.horizontalAccuracy }) else { return }
+        if let current = location, current.horizontalAccuracy <= best.horizontalAccuracy, sessionStart <= current.timestamp { return }
+        location = best
+        failureMessage = nil
+        // Approximate Location can never reach the target, so take the first fix it offers.
+        if best.horizontalAccuracy <= Self.targetAccuracy || isApproximate { stop() }
+    }
+
     private func acquire() {
-        guard CLLocationManager.locationServicesEnabled() else { failureMessage = "Location Services are turned off."; return }
-        let id = UUID(); requestID = id; failureMessage = nil; location = nil
-        manager.requestLocation()
+        guard CLLocationManager.locationServicesEnabled() else {
+            isLocating = false
+            failureMessage = "Location Services are turned off."
+            return
+        }
+        let id = UUID()
+        sessionID = id
+        sessionStart = Date()
+        failureMessage = nil
+        isLocating = true
+        manager.startUpdatingLocation()
         Task {
-            try? await Task.sleep(for: .seconds(15))
-            if requestID == id { requestID = nil; failureMessage = "GPS timed out. Move to an open area and try again." }
+            try? await Task.sleep(for: Self.window)
+            guard sessionID == id else { return }
+            stop()
+            if location == nil || (location?.timestamp ?? .distantPast) < sessionStart {
+                failureMessage = "No GPS fix yet. Move to an open spot away from tall trees and try again."
+            }
         }
     }
 }
@@ -197,9 +246,15 @@ struct GPSQualityPanel: View {
 
     var body: some View {
         @Bindable var draft = draft
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
                 FieldSectionHeader(title: "Position", isRequired: true)
+                Spacer(minLength: 8)
+                if locationPermission.isLocating {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityHidden(true)
+                }
                 StatusPill(verbatimTitle: gpsTitle, systemImage: draft.gpsState.icon, tone: draft.gpsState.tone)
                     .accessibilityLabel("Location quality: \(gpsTitle)")
             }
@@ -207,27 +262,28 @@ struct GPSQualityPanel: View {
                 NoticeBanner(title: "Location Access Required", message: "Allow location access in Settings to record where you sampled.", systemImage: "location.slash.fill", tone: .error)
                 InlineActionButton(title: "Open Settings", systemImage: "gear") { openSettings() }
             } else {
-                KeyValueRow(
-                    label: "Coordinates",
-                    value: coordinateText,
-                    emphasized: true
-                )
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(coordinateText)
+                        .font(.body.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(FieldTheme.ink)
+                        .textSelection(.enabled)
+                    Text(guidance)
+                        .font(.footnote)
+                        .foregroundStyle(draft.gpsState == .poor || draft.gpsState == .unavailable ? FieldTheme.goldenrod : FieldTheme.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
                 InlineActionButton(
-                    title: draft.gpsState == .locating ? "Reacquiring" : "Reacquire GPS",
+                    title: locationPermission.isLocating ? "Improving accuracy" : "Reacquire GPS",
                     systemImage: "location.viewfinder",
-                    isEnabled: draft.gpsState != .locating
+                    isEnabled: !locationPermission.isLocating
                 ) { requestLocation() }
-            }
-            if draft.gpsState == .poor {
-                Text(locationPermission.isApproximate ? "Approximate Location is on. Target is ±20 m." : "Target accuracy is ±20 m.")
-                    .font(.subheadline.bold())
-                    .foregroundStyle(FieldTheme.goldenrod)
             }
         }
         .fieldCard()
         .onChange(of: locationPermission.status) { _, status in
             switch status {
-            case .authorizedAlways, .authorizedWhenInUse: break
+            case .authorizedAlways, .authorizedWhenInUse: if draft.gpsState == .denied { draft.gpsState = .locating }
             case .denied, .restricted: draft.gpsState = .denied
             case .notDetermined: break
             @unknown default: draft.gpsState = .unavailable
@@ -238,28 +294,33 @@ struct GPSQualityPanel: View {
             draft.latitude = location.coordinate.latitude
             draft.longitude = location.coordinate.longitude
             draft.accuracyMeters = location.horizontalAccuracy
-            draft.gpsState = location.horizontalAccuracy <= 20 && !locationPermission.isApproximate ? .good : .poor
+            updateState()
         }
+        .onChange(of: locationPermission.isLocating) { _, _ in updateState() }
         .onChange(of: locationPermission.failureMessage) { _, message in
-            if message != nil && draft.gpsState != .denied { draft.gpsState = .unavailable }
+            if message != nil, draft.gpsState != .denied, draft.latitude == nil { draft.gpsState = .unavailable }
         }
-        .task { if draft.latitude == nil { requestLocation() } }
+        .task { if draft.latitude == nil { requestLocation() } else { updateState() } }
+        .onDisappear { locationPermission.stop() }
+    }
+
+    private func updateState() {
+        guard draft.gpsState != .denied else { return }
+        guard let accuracy = draft.accuracyMeters else {
+            draft.gpsState = locationPermission.isLocating ? .locating : (locationPermission.failureMessage == nil ? draft.gpsState : .unavailable)
+            return
+        }
+        if accuracy <= LocationPermissionRequester.targetAccuracy && !locationPermission.isApproximate { draft.gpsState = .good }
+        else { draft.gpsState = locationPermission.isLocating ? .locating : .poor }
     }
 
     private func requestLocation() {
         switch locationPermission.status {
-        case .authorizedAlways, .authorizedWhenInUse: reacquire()
-        case .notDetermined:
-            draft.gpsState = .locating
-            locationPermission.request()
         case .denied, .restricted: draft.gpsState = .denied
-        @unknown default: draft.gpsState = .denied
+        default:
+            if draft.latitude == nil { draft.gpsState = .locating }
+            locationPermission.request()
         }
-    }
-
-    private func reacquire() {
-        draft.gpsState = .locating
-        locationPermission.request()
     }
 
     private var gpsTitle: String {
@@ -267,8 +328,21 @@ struct GPSQualityPanel: View {
         return String(localized: draft.gpsState.title)
     }
 
+    private var guidance: String {
+        if let failure = locationPermission.failureMessage, draft.latitude == nil { return failure }
+        if locationPermission.isApproximate { return "Precise Location is off for this app, so the position is approximate. Turn it on in Settings for a ±20 m fix." }
+        if locationPermission.isLocating {
+            return draft.accuracyMeters == nil ? "Finding your position. This usually takes a few seconds outdoors." : "Improving accuracy. Hold still with a clear view of the sky."
+        }
+        switch draft.gpsState {
+        case .good: return "Good fix. Saved with this visit."
+        case .poor: return "Best fix so far is wider than ±20 m. You can continue, or step into the open and reacquire."
+        default: return "Tap Reacquire GPS at the sampling point."
+        }
+    }
+
     private var coordinateText: String {
-        guard let latitude = draft.latitude, let longitude = draft.longitude else { return locationPermission.failureMessage ?? "Position unavailable" }
+        guard let latitude = draft.latitude, let longitude = draft.longitude else { return "No position yet" }
         let latitudeText = abs(latitude).formatted(.number.precision(.fractionLength(5)))
         let longitudeText = abs(longitude).formatted(.number.precision(.fractionLength(5)))
         return "\(latitudeText)° \(latitude >= 0 ? "N" : "S"), \(longitudeText)° \(longitude >= 0 ? "E" : "W")"
